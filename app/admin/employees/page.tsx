@@ -4,6 +4,7 @@ import { connection } from "next/server";
 import { roles, userRoles, users } from "@/lib/db/schema";
 import { assignEmployeeRole } from "./actions";
 import { formatAdminRole } from "@/lib/admin/format";
+import { PendingSubmitButton } from "@/components/ui/pending-submit-button";
 
 export default async function AdminEmployeesPage() {
   await connection();
@@ -78,12 +79,9 @@ export default async function AdminEmployeesPage() {
                 ))}
             </select>
           </label>
-          <button
-            type="submit"
-            className="h-11 self-end rounded-full bg-primary px-5 text-sm font-bold text-white"
-          >
+          <PendingSubmitButton className="h-11 self-end rounded-full bg-primary px-5 text-sm font-bold text-white">
             حفظ الدور
-          </button>
+          </PendingSubmitButton>
         </form>
       </section>
       <section className="mt-6 rounded-3xl border border-border bg-white p-6">

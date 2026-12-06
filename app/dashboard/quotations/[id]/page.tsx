@@ -11,6 +11,7 @@ import {
 import { formatMinorAmount } from "@/lib/money";
 import { formatStatus } from "@/lib/status";
 import { acceptQuotation, clarifyQuotation, rejectQuotation } from "./actions";
+import { PendingSubmitButton } from "@/components/ui/pending-submit-button";
 
 export default async function QuotationDetailPage({
   params,
@@ -50,20 +51,22 @@ export default async function QuotationDetailPage({
     );
   }
 
-  const items = await db
-    .select()
-    .from(quotationItems)
-    .where(eq(quotationItems.quotationId, row.quotation.id));
-  const messages = await db
-    .select()
-    .from(quotationMessages)
-    .where(
-      and(
-        eq(quotationMessages.quotationId, row.quotation.id),
-        eq(quotationMessages.customerVisible, true),
-      ),
-    )
-    .orderBy(asc(quotationMessages.createdAt));
+  const [items, messages] = await Promise.all([
+    db
+      .select()
+      .from(quotationItems)
+      .where(eq(quotationItems.quotationId, row.quotation.id)),
+    db
+      .select()
+      .from(quotationMessages)
+      .where(
+        and(
+          eq(quotationMessages.quotationId, row.quotation.id),
+          eq(quotationMessages.customerVisible, true),
+        ),
+      )
+      .orderBy(asc(quotationMessages.createdAt)),
+  ]);
 
   const quote = row.quotation;
   // This route is request-time rendered after connection(), so expiry is evaluated per visit.
@@ -171,12 +174,12 @@ export default async function QuotationDetailPage({
                 <h2 className="text-lg font-bold">Your response</h2>
                 <form action={acceptQuotation} className="mt-4">
                   <input type="hidden" name="quotationId" value={quote.id} />
-                  <button
-                    type="submit"
+                  <PendingSubmitButton
+                    pendingLabel="Accepting quotation..."
                     className="h-11 w-full rounded-full bg-brand-gold text-sm font-bold text-foreground"
                   >
                     Accept quotation
-                  </button>
+                  </PendingSubmitButton>
                 </form>
                 <form action={clarifyQuotation} className="mt-3">
                   <input type="hidden" name="quotationId" value={quote.id} />
@@ -188,21 +191,21 @@ export default async function QuotationDetailPage({
                     placeholder="Ask for clarification"
                     className="w-full rounded-xl border border-border px-3 py-3 text-sm"
                   />
-                  <button
-                    type="submit"
+                  <PendingSubmitButton
+                    pendingLabel="Sending..."
                     className="mt-2 h-10 w-full rounded-full border border-border text-sm font-bold"
                   >
                     Request clarification
-                  </button>
+                  </PendingSubmitButton>
                 </form>
                 <form action={rejectQuotation} className="mt-3">
                   <input type="hidden" name="quotationId" value={quote.id} />
-                  <button
-                    type="submit"
+                  <PendingSubmitButton
+                    pendingLabel="Rejecting quotation..."
                     className="h-10 w-full rounded-full text-sm font-bold text-red-700"
                   >
                     Reject quotation
-                  </button>
+                  </PendingSubmitButton>
                 </form>
               </section>
             ) : quote.status === "clarification_requested" ? (
@@ -216,12 +219,12 @@ export default async function QuotationDetailPage({
                 </p>
                 <form action={rejectQuotation} className="mt-3">
                   <input type="hidden" name="quotationId" value={quote.id} />
-                  <button
-                    type="submit"
+                  <PendingSubmitButton
+                    pendingLabel="Withdrawing..."
                     className="h-10 w-full rounded-full text-sm font-bold text-red-700"
                   >
                     Withdraw this quotation request
-                  </button>
+                  </PendingSubmitButton>
                 </form>
               </section>
             ) : null}

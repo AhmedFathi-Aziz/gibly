@@ -7,12 +7,14 @@ import {
   orderItems,
   orderStatusEvents,
   payments,
+  quotations,
   shipments,
   shipmentTrackingEvents,
 } from "@/lib/db/schema";
 import { formatMinorAmount } from "@/lib/money";
 import { formatStatus } from "@/lib/status";
-import { confirmOrderReceipt } from "./actions";
+import { confirmOrderReceipt, submitPaymentProof } from "./actions";
+import { PendingSubmitButton } from "@/components/ui/pending-submit-button";
 
 export default async function OrderDetailPage({
   params,
@@ -46,23 +48,37 @@ export default async function OrderDetailPage({
     );
   }
 
-  const items = await db
-    .select()
-    .from(orderItems)
-    .where(eq(orderItems.orderId, order.id));
-  const statusTimeline = await db
-    .select()
-    .from(orderStatusEvents)
-    .where(eq(orderStatusEvents.orderId, order.id))
-    .orderBy(desc(orderStatusEvents.createdAt));
-  const customerPayments = await db
-    .select()
-    .from(payments)
-    .where(eq(payments.orderId, order.id));
-  const shipmentRows = await db
-    .select()
-    .from(shipments)
-    .where(eq(shipments.orderId, order.id));
+  const [items, statusTimeline, customerPayments, shipmentRows, [quotation]] =
+    await Promise.all([
+      db.select().from(orderItems).where(eq(orderItems.orderId, order.id)),
+      db
+        .select()
+        .from(orderStatusEvents)
+        .where(eq(orderStatusEvents.orderId, order.id))
+        .orderBy(desc(orderStatusEvents.createdAt)),
+      db.select().from(payments).where(eq(payments.orderId, order.id)),
+      db.select().from(shipments).where(eq(shipments.orderId, order.id)),
+      db
+        .select({
+          totalMinor: quotations.totalMinor,
+          currencyCode: quotations.currencyCode,
+        })
+        .from(quotations)
+        .where(eq(quotations.id, order.quotationId))
+        .limit(1),
+    ]);
+  if (!quotation)
+    throw new Error("The quotation for this order was not found.");
+  const confirmedTotalMinor = customerPayments
+    .filter((payment) => payment.status === "confirmed")
+    .reduce((total, payment) => total + payment.amountMinor, 0);
+  const amountDueMinor = Math.max(
+    0,
+    quotation.totalMinor - confirmedTotalMinor,
+  );
+  const hasPendingPayment = customerPayments.some(
+    (payment) => payment.status === "pending",
+  );
   const trackingEvents = shipmentRows.length
     ? await db
         .select()
@@ -145,12 +161,12 @@ export default async function OrderDetailPage({
                     </p>
                     <form action={confirmOrderReceipt} className="mt-4">
                       <input type="hidden" name="orderId" value={order.id} />
-                      <button
-                        type="submit"
+                      <PendingSubmitButton
+                        pendingLabel="Confirming receipt..."
                         className="h-10 rounded-full bg-brand-gold px-5 text-sm font-bold"
                       >
                         Confirm receipt
-                      </button>
+                      </PendingSubmitButton>
                     </form>
                   </>
                 )}
@@ -221,11 +237,26 @@ export default async function OrderDetailPage({
 
             <section className="rounded-3xl border border-border bg-white p-6">
               <h2 className="text-lg font-bold">Payments</h2>
+              {order.status === "awaiting_payment" ? (
+                <div className="mt-4 rounded-2xl bg-brand-gold-soft p-4 text-sm">
+                  <p className="font-bold">
+                    Payment is due after accepting the quotation and before
+                    purchasing starts.
+                  </p>
+                  <p className="mt-2 text-muted-foreground">
+                    Contact the Gibly team for transfer details. Upload your
+                    transfer proof here; the order moves to purchasing after the
+                    team confirms payment.
+                  </p>
+                  <p className="mt-3 font-bold">
+                    Amount due:{" "}
+                    {formatMinorAmount(amountDueMinor, quotation.currencyCode)}
+                  </p>
+                </div>
+              ) : null}
               {customerPayments.length === 0 ? (
                 <p className="mt-4 text-sm text-muted-foreground">
-                  Payment is arranged directly with the Gibly team. The order
-                  will move to purchasing after the team confirms the full
-                  payment.
+                  No payment has been submitted yet.
                 </p>
               ) : (
                 <div className="mt-4 space-y-3">
@@ -244,6 +275,50 @@ export default async function OrderDetailPage({
                   ))}
                 </div>
               )}
+              {order.status === "awaiting_payment" && hasPendingPayment ? (
+                <p className="mt-4 text-sm font-bold text-amber-700">
+                  Your proof is waiting for the Gibly team to review it.
+                </p>
+              ) : null}
+              {order.status === "awaiting_payment" &&
+              !hasPendingPayment &&
+              amountDueMinor > 0 ? (
+                <form
+                  action={submitPaymentProof}
+                  className="mt-5 space-y-4 border-t border-border pt-5"
+                >
+                  <input type="hidden" name="orderId" value={order.id} />
+                  <label className="block text-sm font-bold">
+                    Transfer reference
+                    <input
+                      name="providerReference"
+                      required
+                      maxLength={200}
+                      className="mt-2 h-11 w-full rounded-xl border border-border px-3 font-normal"
+                      placeholder="Reference or transaction number"
+                    />
+                  </label>
+                  <label className="block text-sm font-bold">
+                    Payment proof
+                    <input
+                      name="proofFile"
+                      type="file"
+                      required
+                      accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp"
+                      className="mt-2 block w-full text-sm font-normal"
+                    />
+                    <span className="mt-1 block text-xs font-normal text-muted-foreground">
+                      PDF, JPG, PNG, or WebP; maximum 10 MB.
+                    </span>
+                  </label>
+                  <PendingSubmitButton
+                    pendingLabel="Submitting proof..."
+                    className="h-10 rounded-full bg-brand-gold px-5 text-sm font-bold"
+                  >
+                    Submit payment proof
+                  </PendingSubmitButton>
+                </form>
+              ) : null}
             </section>
           </aside>
         </div>

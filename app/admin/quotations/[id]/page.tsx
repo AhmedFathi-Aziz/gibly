@@ -9,9 +9,11 @@ import {
   quotations,
   quotationRevisions,
   requestedProducts,
+  orders,
   users,
 } from "@/lib/db/schema";
 import { formatMinorAmount } from "@/lib/money";
+import { canEditQuotation } from "@/lib/admin/quotation-state";
 import {
   formatAdminCountry,
   formatAdminDate,
@@ -20,6 +22,7 @@ import {
 } from "@/lib/admin/format";
 import { QuotationItemsEditor } from "@/components/admin/quotation-items-editor";
 import { replyToQuotation, sendQuotation, updateQuotation } from "./actions";
+import { PendingSubmitButton } from "@/components/ui/pending-submit-button";
 
 export default async function AdminQuotationDetailPage({
   params,
@@ -47,37 +50,55 @@ export default async function AdminQuotationDetailPage({
       </div>
     );
   }
-  const items = await db
-    .select()
-    .from(quotationItems)
-    .where(eq(quotationItems.quotationId, quotation.id));
-  const revisions = await db
-    .select()
-    .from(quotationRevisions)
-    .where(eq(quotationRevisions.quotationId, quotation.id));
-  const messages = await db
-    .select()
-    .from(quotationMessages)
-    .where(eq(quotationMessages.quotationId, quotation.id));
-  const requestedItems = await db
-    .select({
-      id: requestedProducts.id,
-      name: requestedProducts.name,
-      quantity: requestedProducts.quantity,
-    })
-    .from(requestedProducts)
-    .where(eq(requestedProducts.requestId, quotation.requestId));
-  const [requestDetails] = await db
-    .select({
-      customerName: users.name,
-      customerEmail: users.email,
-      originCountryCode: productRequests.originCountryCode,
-      destinationCountryCode: productRequests.destinationCountryCode,
-    })
-    .from(productRequests)
-    .innerJoin(users, eq(users.id, productRequests.customerUserId))
-    .where(eq(productRequests.id, quotation.requestId))
-    .limit(1);
+  const [
+    items,
+    revisions,
+    messages,
+    requestedItems,
+    requestDetailRows,
+    orderRows,
+  ] = await Promise.all([
+    db
+      .select()
+      .from(quotationItems)
+      .where(eq(quotationItems.quotationId, quotation.id)),
+    db
+      .select()
+      .from(quotationRevisions)
+      .where(eq(quotationRevisions.quotationId, quotation.id)),
+    db
+      .select()
+      .from(quotationMessages)
+      .where(eq(quotationMessages.quotationId, quotation.id)),
+    db
+      .select({
+        id: requestedProducts.id,
+        name: requestedProducts.name,
+        quantity: requestedProducts.quantity,
+      })
+      .from(requestedProducts)
+      .where(eq(requestedProducts.requestId, quotation.requestId)),
+    db
+      .select({
+        customerName: users.name,
+        customerEmail: users.email,
+        originCountryCode: productRequests.originCountryCode,
+        destinationCountryCode: productRequests.destinationCountryCode,
+      })
+      .from(productRequests)
+      .innerJoin(users, eq(users.id, productRequests.customerUserId))
+      .where(eq(productRequests.id, quotation.requestId))
+      .limit(1),
+    db
+      .select({ id: orders.id })
+      .from(orders)
+      .where(eq(orders.quotationId, quotation.id))
+      .limit(1),
+  ]);
+  const requestDetails = requestDetailRows[0];
+  const hasOrder = orderRows.length > 0;
+  const canRecoverAcceptedQuote = quotation.status === "accepted" && !hasOrder;
+  const canEdit = canEditQuotation(quotation.status, hasOrder);
   const expiresValue = quotation.expiresAt
     ? new Date(quotation.expiresAt).toISOString().slice(0, 16)
     : "";
@@ -125,101 +146,142 @@ export default async function AdminQuotationDetailPage({
       </section>
 
       <div className="mt-8 grid gap-6 lg:grid-cols-[1.35fr_.65fr]">
-        <form
-          action={updateQuotation}
-          className="rounded-3xl border border-border bg-white p-6"
-        >
-          <input type="hidden" name="quotationId" value={quotation.id} />
-          <div className="grid gap-4 sm:grid-cols-2">
-            <label className="text-sm font-semibold">
-              عملة عرض السعر
-              <input
-                name="currencyCode"
-                defaultValue={quotation.currencyCode}
-                pattern="[A-Z]{3}"
-                required
-                className="mt-2 h-11 w-full rounded-xl border border-border px-3 uppercase"
-              />
-            </label>
-            {[
-              ["serviceFeeMinor", "رسوم الخدمة", quotation.serviceFeeMinor],
-              ["shippingCostMinor", "تكلفة الشحن", quotation.shippingCostMinor],
-              ["customsMinor", "الجمارك", quotation.customsMinor],
-              ["taxesMinor", "الضرائب", quotation.taxesMinor],
-              ["otherChargesMinor", "رسوم أخرى", quotation.otherChargesMinor],
-            ].map(([name, label, value]) => (
-              <label key={String(name)} className="text-sm font-semibold">
-                {label} (بالقرش/الفلس)
+        {canEdit ? (
+          <form
+            action={updateQuotation}
+            className="rounded-3xl border border-border bg-white p-6"
+          >
+            <input type="hidden" name="quotationId" value={quotation.id} />
+            {canRecoverAcceptedQuote ? (
+              <p className="mb-5 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm leading-6 text-amber-900">
+                العرض مسجل كمقبول لكن لم يتم إنشاء طلب شراء. احفظ التعديلات
+                لإعادته إلى مسودة، ثم أرسله للعميل مرة أخرى.
+              </p>
+            ) : null}
+            <div className="grid gap-4 sm:grid-cols-2">
+              <label className="text-sm font-semibold">
+                عملة عرض السعر
                 <input
-                  name={String(name)}
-                  type="number"
-                  min={0}
-                  defaultValue={Number(value)}
+                  name="currencyCode"
+                  defaultValue={quotation.currencyCode}
+                  pattern="[A-Z]{3}"
                   required
-                  className="mt-2 h-11 w-full rounded-xl border border-border px-3"
+                  className="mt-2 h-11 w-full rounded-xl border border-border px-3 uppercase"
                 />
               </label>
-            ))}
-          </div>
-          <QuotationItemsEditor
-            defaultCurrencyCode={quotation.currencyCode}
-            requestedProducts={requestedItems}
-            initialItems={items.map((item) => ({
-              description: item.description,
-              quantity: item.quantity,
-              unitPriceMinor: item.unitPriceMinor,
-              currencyCode: item.currencyCode,
-              requestedProductId: item.requestedProductId,
-            }))}
-          />
-          <label className="mt-5 block text-sm font-semibold">
-            الشروط والملاحظات
-            <textarea
-              name="termsText"
-              rows={4}
-              defaultValue={quotation.termsText ?? ""}
-              className="mt-2 w-full rounded-xl border border-border px-3 py-3"
-            />
-          </label>
-          <label className="mt-5 block text-sm font-semibold">
-            تاريخ انتهاء العرض
-            <input
-              name="expiresAt"
-              type="datetime-local"
-              defaultValue={expiresValue}
-              className="mt-2 h-11 w-full rounded-xl border border-border px-3"
-            />
-          </label>
-          <div className="mt-6 rounded-xl bg-surface-subtle p-4">
-            <p className="text-sm text-muted-foreground">إجمالي عرض السعر</p>
-            <p className="mt-1 text-xl font-bold">
-              {formatMinorAmount(quotation.totalMinor, quotation.currencyCode)}
-            </p>
-            <dl className="mt-4 grid grid-cols-2 gap-y-2 border-t border-border pt-3 text-sm">
               {[
-                ["قيمة المنتجات", quotation.subtotalMinor],
-                ["رسوم الخدمة", quotation.serviceFeeMinor],
-                ["الشحن", quotation.shippingCostMinor],
-                ["الجمارك", quotation.customsMinor],
-                ["الضرائب", quotation.taxesMinor],
-                ["رسوم أخرى", quotation.otherChargesMinor],
-              ].map(([label, amount]) => (
-                <div key={String(label)} className="contents">
-                  <dt className="text-muted-foreground">{label}</dt>
-                  <dd className="text-left font-semibold" dir="ltr">
-                    {formatMinorAmount(Number(amount), quotation.currencyCode)}
-                  </dd>
+                ["serviceFeeMinor", "رسوم الخدمة", quotation.serviceFeeMinor],
+                [
+                  "shippingCostMinor",
+                  "تكلفة الشحن",
+                  quotation.shippingCostMinor,
+                ],
+                ["customsMinor", "الجمارك", quotation.customsMinor],
+                ["taxesMinor", "الضرائب", quotation.taxesMinor],
+                ["otherChargesMinor", "رسوم أخرى", quotation.otherChargesMinor],
+              ].map(([name, label, value]) => (
+                <label key={String(name)} className="text-sm font-semibold">
+                  {label} (بالقرش/الفلس)
+                  <input
+                    name={String(name)}
+                    type="number"
+                    min={0}
+                    defaultValue={Number(value)}
+                    required
+                    className="mt-2 h-11 w-full rounded-xl border border-border px-3"
+                  />
+                </label>
+              ))}
+            </div>
+            <QuotationItemsEditor
+              defaultCurrencyCode={quotation.currencyCode}
+              requestedProducts={requestedItems}
+              initialItems={items.map((item) => ({
+                description: item.description,
+                quantity: item.quantity,
+                unitPriceMinor: item.unitPriceMinor,
+                currencyCode: item.currencyCode,
+                requestedProductId: item.requestedProductId,
+              }))}
+            />
+            <label className="mt-5 block text-sm font-semibold">
+              الشروط والملاحظات
+              <textarea
+                name="termsText"
+                rows={4}
+                defaultValue={quotation.termsText ?? ""}
+                className="mt-2 w-full rounded-xl border border-border px-3 py-3"
+              />
+            </label>
+            <label className="mt-5 block text-sm font-semibold">
+              تاريخ انتهاء العرض
+              <input
+                name="expiresAt"
+                type="datetime-local"
+                defaultValue={expiresValue}
+                className="mt-2 h-11 w-full rounded-xl border border-border px-3"
+              />
+            </label>
+            <div className="mt-6 rounded-xl bg-surface-subtle p-4">
+              <p className="text-sm text-muted-foreground">إجمالي عرض السعر</p>
+              <p className="mt-1 text-xl font-bold">
+                {formatMinorAmount(
+                  quotation.totalMinor,
+                  quotation.currencyCode,
+                )}
+              </p>
+              <dl className="mt-4 grid grid-cols-2 gap-y-2 border-t border-border pt-3 text-sm">
+                {[
+                  ["قيمة المنتجات", quotation.subtotalMinor],
+                  ["رسوم الخدمة", quotation.serviceFeeMinor],
+                  ["الشحن", quotation.shippingCostMinor],
+                  ["الجمارك", quotation.customsMinor],
+                  ["الضرائب", quotation.taxesMinor],
+                  ["رسوم أخرى", quotation.otherChargesMinor],
+                ].map(([label, amount]) => (
+                  <div key={String(label)} className="contents">
+                    <dt className="text-muted-foreground">{label}</dt>
+                    <dd className="text-left font-semibold" dir="ltr">
+                      {formatMinorAmount(
+                        Number(amount),
+                        quotation.currencyCode,
+                      )}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
+            <PendingSubmitButton className="mt-5 h-11 rounded-full bg-primary px-5 text-sm font-bold text-white">
+              حفظ التعديلات
+            </PendingSubmitButton>
+          </form>
+        ) : (
+          <section className="rounded-3xl border border-border bg-white p-6">
+            <h2 className="text-xl font-bold">تفاصيل عرض السعر</h2>
+            <p className="mt-2 text-sm leading-6 text-muted-foreground">
+              لا يمكن تعديل عرض تم قبوله أو رفضه بعد انتهاء المراجعة.
+            </p>
+            <div className="mt-5 space-y-3">
+              {items.map((item) => (
+                <div
+                  key={item.id}
+                  className="flex justify-between gap-4 border-b border-border pb-3"
+                >
+                  <p className="font-semibold">
+                    {item.description} × {item.quantity}
+                  </p>
+                  <p className="text-sm font-bold">
+                    {formatMinorAmount(item.lineTotalMinor, item.currencyCode)}
+                  </p>
                 </div>
               ))}
-            </dl>
-          </div>
-          <button
-            type="submit"
-            className="mt-5 h-11 rounded-full bg-primary px-5 text-sm font-bold text-white"
-          >
-            حفظ التعديلات
-          </button>
-        </form>
+            </div>
+            <p className="mt-5 text-lg font-bold">
+              الإجمالي:{" "}
+              {formatMinorAmount(quotation.totalMinor, quotation.currencyCode)}
+            </p>
+          </section>
+        )}
 
         <aside className="space-y-4">
           {quotation.status === "draft" ? (
@@ -232,12 +294,9 @@ export default async function AdminQuotationDetailPage({
               <p className="mt-2 text-sm text-muted-foreground">
                 بعد الإرسال سيظهر عرض السعر الحالي للعميل للمراجعة.
               </p>
-              <button
-                type="submit"
-                className="mt-4 h-10 w-full rounded-full bg-brand-gold text-sm font-bold"
-              >
+              <PendingSubmitButton className="mt-4 h-10 w-full rounded-full bg-brand-gold text-sm font-bold">
                 إرسال عرض السعر
-              </button>
+              </PendingSubmitButton>
             </form>
           ) : null}
           <section className="rounded-3xl border border-border bg-white p-5">
@@ -278,12 +337,9 @@ export default async function AdminQuotationDetailPage({
                     className="mt-2 w-full rounded-xl border border-border px-3 py-3"
                   />
                 </label>
-                <button
-                  type="submit"
-                  className="mt-3 h-10 w-full rounded-full border border-border text-sm font-bold"
-                >
+                <PendingSubmitButton className="mt-3 h-10 w-full rounded-full border border-border text-sm font-bold">
                   إرسال الرد
-                </button>
+                </PendingSubmitButton>
               </form>
             ) : null}
           </section>

@@ -23,6 +23,7 @@ import {
   updateRequestStatus,
 } from "./actions";
 import { employeeRoleIds } from "@/lib/auth/employee-roles";
+import { PendingSubmitButton } from "@/components/ui/pending-submit-button";
 
 export default async function AdminRequestDetailPage({
   params,
@@ -55,49 +56,53 @@ export default async function AdminRequestDetailPage({
     );
   }
 
-  const products = await db
-    .select()
-    .from(requestedProducts)
-    .where(eq(requestedProducts.requestId, request.id));
-  const images = await db
-    .select({
-      id: productImages.id,
-      requestedProductId: productImages.requestedProductId,
-      originalName: productImages.originalName,
-    })
-    .from(productImages)
-    .where(eq(productImages.requestId, request.id));
-  const [customer] = await db
-    .select({ name: users.name, email: users.email })
-    .from(users)
-    .where(eq(users.id, request.customerUserId))
-    .limit(1);
-  const timeline = await db
-    .select()
-    .from(requestStatusEvents)
-    .where(eq(requestStatusEvents.requestId, request.id))
-    .orderBy(desc(requestStatusEvents.createdAt));
-  const notes = await db
-    .select({
-      id: internalNotes.id,
-      body: internalNotes.body,
-      createdAt: internalNotes.createdAt,
-      authorName: users.name,
-    })
-    .from(internalNotes)
-    .leftJoin(users, eq(users.id, internalNotes.authorUserId))
-    .where(eq(internalNotes.requestId, request.id))
-    .orderBy(desc(internalNotes.createdAt));
-  const employees = await db
-    .select({
-      id: users.id,
-      name: users.name,
-      email: users.email,
-    })
-    .from(users)
-    .innerJoin(userRoles, eq(userRoles.userId, users.id))
-    .innerJoin(roles, eq(userRoles.roleId, roles.id))
-    .where(inArray(roles.id, employeeRoleIds));
+  const [products, images, customers, timeline, notes, employees] =
+    await Promise.all([
+      db
+        .select()
+        .from(requestedProducts)
+        .where(eq(requestedProducts.requestId, request.id)),
+      db
+        .select({
+          id: productImages.id,
+          requestedProductId: productImages.requestedProductId,
+          originalName: productImages.originalName,
+        })
+        .from(productImages)
+        .where(eq(productImages.requestId, request.id)),
+      db
+        .select({ name: users.name, email: users.email })
+        .from(users)
+        .where(eq(users.id, request.customerUserId))
+        .limit(1),
+      db
+        .select()
+        .from(requestStatusEvents)
+        .where(eq(requestStatusEvents.requestId, request.id))
+        .orderBy(desc(requestStatusEvents.createdAt)),
+      db
+        .select({
+          id: internalNotes.id,
+          body: internalNotes.body,
+          createdAt: internalNotes.createdAt,
+          authorName: users.name,
+        })
+        .from(internalNotes)
+        .leftJoin(users, eq(users.id, internalNotes.authorUserId))
+        .where(eq(internalNotes.requestId, request.id))
+        .orderBy(desc(internalNotes.createdAt)),
+      db
+        .select({
+          id: users.id,
+          name: users.name,
+          email: users.email,
+        })
+        .from(users)
+        .innerJoin(userRoles, eq(userRoles.userId, users.id))
+        .innerJoin(roles, eq(userRoles.roleId, roles.id))
+        .where(inArray(roles.id, employeeRoleIds)),
+    ]);
+  const customer = customers[0];
 
   return (
     <div>
@@ -235,12 +240,9 @@ export default async function AdminRequestDetailPage({
                 </option>
               ))}
             </select>
-            <button
-              type="submit"
-              className="mt-3 h-10 w-full rounded-full bg-primary text-sm font-bold text-white"
-            >
+            <PendingSubmitButton className="mt-3 h-10 w-full rounded-full bg-primary text-sm font-bold text-white">
               حفظ الإسناد
-            </button>
+            </PendingSubmitButton>
           </form>
 
           <form
@@ -281,12 +283,9 @@ export default async function AdminRequestDetailPage({
               placeholder="ملاحظة ستظهر للعميل (اختياري)"
               className="mt-3 w-full rounded-xl border border-border px-3 py-3 text-sm"
             />
-            <button
-              type="submit"
-              className="mt-3 h-10 w-full rounded-full bg-brand-gold text-sm font-bold"
-            >
+            <PendingSubmitButton className="mt-3 h-10 w-full rounded-full bg-brand-gold text-sm font-bold">
               حفظ الحالة
-            </button>
+            </PendingSubmitButton>
           </form>
 
           <form
@@ -303,12 +302,9 @@ export default async function AdminRequestDetailPage({
               aria-label="الملاحظة الداخلية"
               className="mt-4 w-full rounded-xl border border-border px-3 py-3 text-sm"
             />
-            <button
-              type="submit"
-              className="mt-3 h-10 w-full rounded-full border border-border text-sm font-bold"
-            >
+            <PendingSubmitButton className="mt-3 h-10 w-full rounded-full border border-border text-sm font-bold">
               إضافة ملاحظة خاصة
-            </button>
+            </PendingSubmitButton>
           </form>
 
           <section className="rounded-3xl border border-border bg-white p-5">

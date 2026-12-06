@@ -15,6 +15,7 @@ import {
   users,
 } from "@/lib/db/schema";
 import { createQuotation } from "./actions";
+import { PendingSubmitButton } from "@/components/ui/pending-submit-button";
 
 export default async function NewQuotationPage({
   searchParams,
@@ -306,12 +307,9 @@ export default async function NewQuotationPage({
             className="mt-2 h-11 w-full rounded-xl border border-border px-3"
           />
         </label>
-        <button
-          type="submit"
-          className="mt-6 h-11 rounded-full bg-brand-gold px-6 text-sm font-bold text-foreground"
-        >
+        <PendingSubmitButton className="mt-6 h-11 rounded-full bg-brand-gold px-6 text-sm font-bold text-foreground">
           حفظ مسودة عرض السعر
-        </button>
+        </PendingSubmitButton>
       </form>
     </div>
   );

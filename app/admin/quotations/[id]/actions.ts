@@ -7,6 +7,7 @@ import { getAuthorizedAdminContext } from "@/lib/auth/authorize";
 import {
   auditLogs,
   notifications,
+  orders,
   productRequests,
   quotationItems,
   quotationMessages,
@@ -16,6 +17,7 @@ import {
   requestStatusEvents,
 } from "@/lib/db/schema";
 import { parseQuotationItems } from "@/lib/admin/quotation-form";
+import { canEditQuotation } from "@/lib/admin/quotation-state";
 
 function calculateQuote(formData: FormData) {
   const items = parseQuotationItems(formData);
@@ -69,9 +71,15 @@ export async function updateQuotation(formData: FormData) {
     .where(eq(quotations.id, input.quotationId))
     .limit(1);
   if (!quotation) throw new Error("Quotation not found.");
-  if (
-    !["draft", "sent", "clarification_requested"].includes(quotation.status)
-  ) {
+  const [existingOrder] =
+    quotation.status === "accepted"
+      ? await db
+          .select({ id: orders.id })
+          .from(orders)
+          .where(eq(orders.requestId, quotation.requestId))
+          .limit(1)
+      : [];
+  if (!canEditQuotation(quotation.status, Boolean(existingOrder))) {
     throw new Error("Accepted or rejected quotations cannot be modified.");
   }
   if (input.items.some((item) => item.currencyCode !== input.currencyCode)) {
@@ -141,32 +149,8 @@ export async function updateQuotation(formData: FormData) {
     .limit(1);
   if (!request) throw new Error("Request not found.");
 
-  await db
-    .delete(quotationItems)
-    .where(eq(quotationItems.quotationId, input.quotationId));
-  await db
-    .update(quotations)
-    .set({
-      revisionNumber,
-      currencyCode: input.currencyCode,
-      exchangeRateMinor: null,
-      subtotalMinor,
-      serviceFeeMinor: input.serviceFeeMinor,
-      shippingCostMinor: input.shippingCostMinor,
-      customsMinor: input.customsMinor,
-      taxesMinor: input.taxesMinor,
-      otherChargesMinor: input.otherChargesMinor,
-      totalMinor,
-      expiresAt,
-      termsText: input.termsText,
-      status: "draft",
-      sentAt: null,
-      respondedAt: null,
-      updatedAt: now,
-    })
-    .where(eq(quotations.id, input.quotationId));
-  for (const { item, total } of lineTotals) {
-    await db.insert(quotationItems).values({
+  const itemInsertStatements = lineTotals.map(({ item, total }) =>
+    db.insert(quotationItems).values({
       id: crypto.randomUUID(),
       quotationId: input.quotationId,
       requestedProductId: item.requestedProductId,
@@ -175,45 +159,76 @@ export async function updateQuotation(formData: FormData) {
       unitPriceMinor: item.unitPriceMinor,
       currencyCode: item.currencyCode,
       lineTotalMinor: Number(total),
-    });
-  }
-  await db.insert(quotationRevisions).values({
-    id: crypto.randomUUID(),
-    quotationId: input.quotationId,
-    revisionNumber,
-    snapshotJson: JSON.stringify({
-      subtotalMinor,
-      totalMinor,
-      currencyCode: input.currencyCode,
     }),
-    reason: "تعديل من الإدارة",
-    changedByUserId: session.user.id,
-    createdAt: now,
-  });
-  if (request.status !== "quotation_prepared") {
-    await db
-      .update(productRequests)
-      .set({ status: "quotation_prepared", updatedAt: now })
-      .where(eq(productRequests.id, request.id));
-    await db.insert(requestStatusEvents).values({
+  );
+  const requestStatusStatements =
+    request.status !== "quotation_prepared"
+      ? [
+          db
+            .update(productRequests)
+            .set({ status: "quotation_prepared", updatedAt: now })
+            .where(eq(productRequests.id, request.id)),
+          db.insert(requestStatusEvents).values({
+            id: crypto.randomUUID(),
+            requestId: request.id,
+            previousStatus: request.status,
+            newStatus: "quotation_prepared",
+            changedByUserId: session.user.id,
+            note: "Quotation revised and returned to draft",
+            createdAt: now,
+          }),
+        ]
+      : [];
+  await db.batch([
+    db
+      .delete(quotationItems)
+      .where(eq(quotationItems.quotationId, input.quotationId)),
+    db
+      .update(quotations)
+      .set({
+        revisionNumber,
+        currencyCode: input.currencyCode,
+        exchangeRateMinor: null,
+        subtotalMinor,
+        serviceFeeMinor: input.serviceFeeMinor,
+        shippingCostMinor: input.shippingCostMinor,
+        customsMinor: input.customsMinor,
+        taxesMinor: input.taxesMinor,
+        otherChargesMinor: input.otherChargesMinor,
+        totalMinor,
+        expiresAt,
+        termsText: input.termsText,
+        status: "draft",
+        sentAt: null,
+        respondedAt: null,
+        updatedAt: now,
+      })
+      .where(eq(quotations.id, input.quotationId)),
+    ...itemInsertStatements,
+    db.insert(quotationRevisions).values({
       id: crypto.randomUUID(),
-      requestId: request.id,
-      previousStatus: request.status,
-      newStatus: "quotation_prepared",
+      quotationId: input.quotationId,
+      revisionNumber,
+      snapshotJson: JSON.stringify({
+        subtotalMinor,
+        totalMinor,
+        currencyCode: input.currencyCode,
+      }),
+      reason: "تعديل من الإدارة",
       changedByUserId: session.user.id,
-      note: "Quotation revised and returned to draft",
       createdAt: now,
-    });
-  }
-  await db.insert(auditLogs).values({
-    id: crypto.randomUUID(),
-    actorUserId: session.user.id,
-    action: "quotation.updated",
-    entityType: "quotation",
-    entityId: input.quotationId,
-    detailsJson: JSON.stringify({ revisionNumber, totalMinor }),
-    createdAt: now,
-  });
+    }),
+    ...requestStatusStatements,
+    db.insert(auditLogs).values({
+      id: crypto.randomUUID(),
+      actorUserId: session.user.id,
+      action: "quotation.updated",
+      entityType: "quotation",
+      entityId: input.quotationId,
+      detailsJson: JSON.stringify({ revisionNumber, totalMinor }),
+      createdAt: now,
+    }),
+  ]);
   redirect(`/admin/quotations/${input.quotationId}`);
 }
 

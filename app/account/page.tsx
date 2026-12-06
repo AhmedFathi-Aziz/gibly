@@ -4,6 +4,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { CustomerNavigation } from "@/components/customer-navigation";
+import { PendingSubmitButton } from "@/components/ui/pending-submit-button";
 import { createAuth } from "@/lib/auth";
 import { createDatabase } from "@/lib/db/client";
 import { addresses, customerProfiles, users } from "@/lib/db/schema";
@@ -134,12 +135,9 @@ export default async function AccountPage() {
                 <option value="ar">العربية</option>
                 <option value="en">English</option>
               </select>
-              <button
-                type="submit"
-                className="mt-6 h-11 w-full rounded-full bg-primary px-5 text-sm font-bold text-white transition-colors hover:bg-primary/90 sm:w-auto"
-              >
+              <PendingSubmitButton className="mt-6 h-11 w-full rounded-full bg-primary px-5 text-sm font-bold text-white transition-colors hover:bg-primary/90 sm:w-auto">
                 حفظ التغييرات
-              </button>
+              </PendingSubmitButton>
             </form>
 
             <form
@@ -210,12 +208,9 @@ export default async function AccountPage() {
                 <input type="checkbox" name="isDefault" className="size-4" />
                 اجعل هذا العنوان الافتراضي
               </label>
-              <button
-                type="submit"
-                className="mt-6 h-11 w-full rounded-full bg-brand-gold px-5 text-sm font-bold text-foreground transition-colors hover:bg-brand-gold/90 sm:w-auto"
-              >
+              <PendingSubmitButton className="mt-6 h-11 w-full rounded-full bg-brand-gold px-5 text-sm font-bold text-foreground transition-colors hover:bg-brand-gold/90 sm:w-auto">
                 حفظ العنوان
-              </button>
+              </PendingSubmitButton>
             </form>
           </div>
 

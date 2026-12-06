@@ -4,6 +4,7 @@ import { connection } from "next/server";
 import { customerProfiles, users } from "@/lib/db/schema";
 import { updateCustomerStatus } from "./actions";
 import { formatAdminDate, formatAdminStatus } from "@/lib/admin/format";
+import { PendingSubmitButton } from "@/components/ui/pending-submit-button";
 
 export default async function AdminCustomersPage() {
   await connection();
@@ -74,12 +75,9 @@ export default async function AdminCustomersPage() {
                     {formatAdminStatus("suspended")}
                   </option>
                 </select>
-                <button
-                  type="submit"
-                  className="h-10 rounded-full bg-primary px-4 text-sm font-bold text-white"
-                >
+                <PendingSubmitButton className="h-10 rounded-full bg-primary px-4 text-sm font-bold text-white">
                   حفظ الحالة
-                </button>
+                </PendingSubmitButton>
               </form>
             </article>
           ))}

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { GiblyLogo } from "@/components/gibly-logo";
+import { PendingSubmitButton } from "@/components/ui/pending-submit-button";
 import { signOutAccount } from "@/app/account/actions";
 
 const navigationItems = [
@@ -9,11 +10,7 @@ const navigationItems = [
   { label: "الطلبات الشرائية", href: "/dashboard/orders" },
 ] as const;
 
-export function CustomerNavigation({
-  activeHref,
-}: {
-  activeHref?: string;
-}) {
+export function CustomerNavigation({ activeHref }: { activeHref?: string }) {
   return (
     <header
       dir="rtl"
@@ -43,12 +40,9 @@ export function CustomerNavigation({
             حسابي
           </Link>
           <form action={signOutAccount}>
-            <button
-              type="submit"
-              className="rounded-full bg-primary px-3 py-2 text-sm font-bold text-white transition-colors hover:bg-primary/90 sm:px-4"
-            >
+            <PendingSubmitButton className="rounded-full bg-primary px-3 py-2 text-sm font-bold text-white transition-colors hover:bg-primary/90 sm:px-4">
               تسجيل الخروج
-            </button>
+            </PendingSubmitButton>
           </form>
         </div>
 

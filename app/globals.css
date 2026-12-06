@@ -143,6 +143,19 @@
     @apply border-border outline-ring/50;
   }
 
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  input[type="button"]:not(:disabled),
+  input[type="submit"]:not(:disabled) {
+    cursor: pointer;
+  }
+
+  button:disabled,
+  input[type="button"]:disabled,
+  input[type="submit"]:disabled {
+    cursor: not-allowed;
+  }
+
   .brand-marquee {
     animation: brand-marquee 36s linear infinite;
   }

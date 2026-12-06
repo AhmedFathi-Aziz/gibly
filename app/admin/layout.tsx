@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { GiblyLogo } from "@/components/gibly-logo";
+import { PendingSubmitButton } from "@/components/ui/pending-submit-button";
 import { AdminNavigation } from "@/components/admin/admin-navigation";
 import { getAuthorizedAdminContext } from "@/lib/auth/authorize";
 import { connection } from "next/server";
@@ -37,12 +38,9 @@ export default async function AdminLayout({
               لوحة العميل
             </Link>
             <form action={signOutAccount}>
-              <button
-                type="submit"
-                className="rounded-full bg-primary px-4 py-2 text-sm font-bold text-white transition-colors hover:bg-primary/90"
-              >
+              <PendingSubmitButton className="rounded-full bg-primary px-4 py-2 text-sm font-bold text-white transition-colors hover:bg-primary/90">
                 تسجيل الخروج
-              </button>
+              </PendingSubmitButton>
             </form>
           </div>
         </div>

@@ -1,9 +1,10 @@
 import Link from "next/link";
-import { desc, eq } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import { getAuthorizedAdminContext } from "@/lib/auth/authorize";
 import { connection } from "next/server";
 import {
   orderItems,
+  orderDocuments,
   orderStatusEvents,
   orders,
   payments,
@@ -26,10 +27,12 @@ import {
 } from "@/lib/admin/format";
 import {
   recordPayment,
+  reviewPaymentProof,
   updateOrderStatus,
   updatePurchasing,
   updateShipment,
 } from "./actions";
+import { PendingSubmitButton } from "@/components/ui/pending-submit-button";
 
 export default async function AdminOrderDetailPage({
   params,
@@ -61,39 +64,49 @@ export default async function AdminOrderDetailPage({
       </div>
     );
   }
-  const items = await db
-    .select()
-    .from(orderItems)
-    .where(eq(orderItems.orderId, order.id));
-  const customerPayments = await db
-    .select()
-    .from(payments)
-    .where(eq(payments.orderId, order.id));
-  const [shipment] = await db
-    .select()
-    .from(shipments)
-    .where(eq(shipments.orderId, order.id))
-    .limit(1);
-  const [orderDetails] = await db
-    .select({
-      customerName: users.name,
-      customerEmail: users.email,
-      originCountryCode: productRequests.originCountryCode,
-      destinationCountryCode: productRequests.destinationCountryCode,
-      totalMinor: quotations.totalMinor,
-      currencyCode: quotations.currencyCode,
-    })
-    .from(orders)
-    .innerJoin(users, eq(users.id, orders.customerUserId))
-    .innerJoin(productRequests, eq(productRequests.id, orders.requestId))
-    .innerJoin(quotations, eq(quotations.id, orders.quotationId))
-    .where(eq(orders.id, order.id))
-    .limit(1);
-  const statusEvents = await db
-    .select()
-    .from(orderStatusEvents)
-    .where(eq(orderStatusEvents.orderId, order.id))
-    .orderBy(desc(orderStatusEvents.createdAt));
+  const [
+    items,
+    customerPayments,
+    paymentProofDocuments,
+    shipmentRows,
+    orderDetailRows,
+    statusEvents,
+  ] = await Promise.all([
+    db.select().from(orderItems).where(eq(orderItems.orderId, order.id)),
+    db.select().from(payments).where(eq(payments.orderId, order.id)),
+    db
+      .select()
+      .from(orderDocuments)
+      .where(
+        and(
+          eq(orderDocuments.orderId, order.id),
+          eq(orderDocuments.documentType, "payment_proof"),
+        ),
+      ),
+    db.select().from(shipments).where(eq(shipments.orderId, order.id)).limit(1),
+    db
+      .select({
+        customerName: users.name,
+        customerEmail: users.email,
+        originCountryCode: productRequests.originCountryCode,
+        destinationCountryCode: productRequests.destinationCountryCode,
+        totalMinor: quotations.totalMinor,
+        currencyCode: quotations.currencyCode,
+      })
+      .from(orders)
+      .innerJoin(users, eq(users.id, orders.customerUserId))
+      .innerJoin(productRequests, eq(productRequests.id, orders.requestId))
+      .innerJoin(quotations, eq(quotations.id, orders.quotationId))
+      .where(eq(orders.id, order.id))
+      .limit(1),
+    db
+      .select()
+      .from(orderStatusEvents)
+      .where(eq(orderStatusEvents.orderId, order.id))
+      .orderBy(desc(orderStatusEvents.createdAt)),
+  ]);
+  const shipment = shipmentRows[0];
+  const orderDetails = orderDetailRows[0];
   const trackingEvents = shipment
     ? await db
         .select()
@@ -134,6 +147,14 @@ export default async function AdminOrderDetailPage({
           )}
         </span>
       </div>
+      {order.status === "awaiting_payment" ? (
+        <div className="mt-4 rounded-2xl border border-brand-gold bg-brand-gold-soft p-4 text-sm">
+          <p className="font-bold">وافق العميل على عرض السعر.</p>
+          <p className="mt-1">
+            الطلب بانتظار الدفع؛ ابدأ الشراء بعد تأكيد كامل قيمة العرض.
+          </p>
+        </div>
+      ) : null}
 
       <section className="mt-6 grid gap-4 rounded-2xl border border-border bg-white p-5 sm:grid-cols-2 xl:grid-cols-4">
         <div>
@@ -208,12 +229,9 @@ export default async function AdminOrderDetailPage({
               placeholder="ملاحظة عن تحديث الحالة (اختياري)"
               className="mt-3 w-full rounded-xl border border-border px-3 py-3 text-sm"
             />
-            <button
-              type="submit"
-              className="mt-4 h-10 rounded-full bg-primary px-5 text-sm font-bold text-white"
-            >
+            <PendingSubmitButton className="mt-4 h-10 rounded-full bg-primary px-5 text-sm font-bold text-white">
               حفظ الحالة
-            </button>
+            </PendingSubmitButton>
           </form>
         ) : null}
 
@@ -271,12 +289,9 @@ export default async function AdminOrderDetailPage({
                 className="h-11 rounded-xl border border-border px-3 sm:col-span-2"
               />
             </div>
-            <button
-              type="submit"
-              className="mt-4 h-10 rounded-full bg-brand-gold px-5 text-sm font-bold"
-            >
+            <PendingSubmitButton className="mt-4 h-10 rounded-full bg-brand-gold px-5 text-sm font-bold">
               تسجيل الدفعة
-            </button>
+            </PendingSubmitButton>
           </form>
         ) : null}
 
@@ -341,12 +356,9 @@ export default async function AdminOrderDetailPage({
               <input type="checkbox" name="customerVisible" defaultChecked />
               إظهار التحديث للعميل
             </label>
-            <button
-              type="submit"
-              className="mt-4 h-10 rounded-full bg-primary px-5 text-sm font-bold text-white"
-            >
+            <PendingSubmitButton className="mt-4 h-10 rounded-full bg-primary px-5 text-sm font-bold text-white">
               حفظ تحديث الشحن
-            </button>
+            </PendingSubmitButton>
           </form>
         ) : null}
 
@@ -392,12 +404,9 @@ export default async function AdminOrderDetailPage({
                     className="mt-1 block w-full text-xs"
                   />
                 </label>
-                <button
-                  type="submit"
-                  className="mt-3 h-9 rounded-full border border-border px-4 text-xs font-bold"
-                >
+                <PendingSubmitButton className="mt-3 h-9 rounded-full border border-border px-4 text-xs font-bold">
                   حفظ التكلفة
-                </button>
+                </PendingSubmitButton>
               </form>
             ))}
           </div>
@@ -430,6 +439,68 @@ export default async function AdminOrderDetailPage({
                     <p className="mt-1 text-xs text-muted-foreground">
                       {formatAdminDate(payment.createdAt)}
                     </p>
+                    {(() => {
+                      const proof = paymentProofDocuments.find(
+                        (document) => document.paymentId === payment.id,
+                      );
+                      if (!proof) return null;
+                      return (
+                        <div className="mt-3 border-t border-border pt-3">
+                          <a
+                            href={`/api/admin/payment-proofs/${proof.id}`}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="font-bold text-brand-gold-strong underline"
+                          >
+                            عرض إثبات التحويل · {proof.originalName}
+                          </a>
+                          {payment.status === "pending" ? (
+                            <div className="mt-3 flex flex-wrap gap-2">
+                              <form action={reviewPaymentProof}>
+                                <input
+                                  type="hidden"
+                                  name="orderId"
+                                  value={order.id}
+                                />
+                                <input
+                                  type="hidden"
+                                  name="paymentId"
+                                  value={payment.id}
+                                />
+                                <input
+                                  type="hidden"
+                                  name="decision"
+                                  value="confirmed"
+                                />
+                                <PendingSubmitButton className="h-9 rounded-full bg-green-700 px-4 text-xs font-bold text-white">
+                                  تأكيد الدفع
+                                </PendingSubmitButton>
+                              </form>
+                              <form action={reviewPaymentProof}>
+                                <input
+                                  type="hidden"
+                                  name="orderId"
+                                  value={order.id}
+                                />
+                                <input
+                                  type="hidden"
+                                  name="paymentId"
+                                  value={payment.id}
+                                />
+                                <input
+                                  type="hidden"
+                                  name="decision"
+                                  value="failed"
+                                />
+                                <PendingSubmitButton className="h-9 rounded-full border border-red-300 px-4 text-xs font-bold text-red-700">
+                                  رفض الإثبات
+                                </PendingSubmitButton>
+                              </form>
+                            </div>
+                          ) : null}
+                        </div>
+                      );
+                    })()}
                   </article>
                 ))}
               </div>

@@ -36,6 +36,13 @@
       "when": 1796564966203,
       "tag": "0004_customer_receipt",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1796568376359,
+      "tag": "0005_military_ikaris",
+      "breakpoints": true
     }
   ]
 }

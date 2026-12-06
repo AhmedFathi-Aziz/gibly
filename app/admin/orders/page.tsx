@@ -1,8 +1,14 @@
 import Link from "next/link";
-import { desc, eq } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import { getAuthorizedAdminContext } from "@/lib/auth/authorize";
 import { connection } from "next/server";
-import { orders, productRequests, quotations, users } from "@/lib/db/schema";
+import {
+  orders,
+  payments,
+  productRequests,
+  quotations,
+  users,
+} from "@/lib/db/schema";
 import {
   formatAdminCountry,
   formatAdminDate,
@@ -16,34 +22,67 @@ export default async function AdminOrdersPage() {
     "orders.manage",
     "shipments.manage",
   ]);
-  const customerOrders = await db
-    .select({
-      orderId: orders.id,
-      quotationId: orders.quotationId,
-      status: orders.status,
-      createdAt: orders.createdAt,
-      customerName: users.name,
-      customerEmail: users.email,
-      originCountryCode: productRequests.originCountryCode,
-      destinationCountryCode: productRequests.destinationCountryCode,
-      totalMinor: quotations.totalMinor,
-      currencyCode: quotations.currencyCode,
-    })
-    .from(orders)
-    .innerJoin(users, eq(users.id, orders.customerUserId))
-    .innerJoin(productRequests, eq(productRequests.id, orders.requestId))
-    .innerJoin(quotations, eq(quotations.id, orders.quotationId))
-    .orderBy(desc(orders.createdAt));
+  const [customerOrders, pendingPayments] = await Promise.all([
+    db
+      .select({
+        orderId: orders.id,
+        quotationId: orders.quotationId,
+        status: orders.status,
+        createdAt: orders.createdAt,
+        customerName: users.name,
+        customerEmail: users.email,
+        originCountryCode: productRequests.originCountryCode,
+        destinationCountryCode: productRequests.destinationCountryCode,
+        totalMinor: quotations.totalMinor,
+        currencyCode: quotations.currencyCode,
+      })
+      .from(orders)
+      .innerJoin(users, eq(users.id, orders.customerUserId))
+      .innerJoin(productRequests, eq(productRequests.id, orders.requestId))
+      .innerJoin(quotations, eq(quotations.id, orders.quotationId))
+      .orderBy(desc(orders.createdAt)),
+    db
+      .select({ orderId: payments.orderId })
+      .from(payments)
+      .innerJoin(orders, eq(orders.id, payments.orderId))
+      .where(
+        and(
+          eq(payments.status, "pending"),
+          eq(orders.status, "awaiting_payment"),
+        ),
+      )
+      .groupBy(payments.orderId),
+  ]);
+  const pendingOrderIds = new Set(
+    pendingPayments.map((payment) => payment.orderId),
+  );
+  const acceptedAwaitingPaymentCount = customerOrders.filter(
+    (order) => order.status === "awaiting_payment",
+  ).length;
 
   return (
     <div>
-      <p className="text-sm font-bold text-brand-gold-strong">إدارة الشراء والشحن</p>
+      <p className="text-sm font-bold text-brand-gold-strong">
+        إدارة الشراء والشحن
+      </p>
       <h1 className="mt-2 text-4xl font-semibold tracking-[-0.035em]">
         الطلبات الشرائية
       </h1>
       <p className="mt-2 text-sm text-muted-foreground">
         تابع حالات الشراء والشحن والمدفوعات لكل طلب.
       </p>
+      {acceptedAwaitingPaymentCount > 0 ? (
+        <div className="mt-5 flex flex-wrap gap-3">
+          <div className="rounded-xl bg-brand-gold-soft px-4 py-3 text-sm font-bold">
+            {acceptedAwaitingPaymentCount} طلب بانتظار الدفع بعد موافقة العميل
+          </div>
+          {pendingPayments.length > 0 ? (
+            <div className="rounded-xl bg-amber-100 px-4 py-3 text-sm font-bold text-amber-900">
+              {pendingPayments.length} إثبات تحويل بانتظار المراجعة
+            </div>
+          ) : null}
+        </div>
+      ) : null}
       {customerOrders.length === 0 ? (
         <div className="mt-8 rounded-3xl border border-border bg-white p-8 text-center">
           <p className="font-bold">لا توجد طلبات شراء حتى الآن</p>
@@ -77,9 +116,18 @@ export default async function AdminOrdersPage() {
                     {formatAdminDate(order.createdAt)}
                   </p>
                 </div>
-                <span className="w-fit shrink-0 rounded-full bg-brand-gold-soft px-3 py-1.5 text-xs font-bold text-brand-gold-strong">
-                  {formatAdminStatus(order.status)}
-                </span>
+                <div className="flex shrink-0 flex-col items-start gap-2 sm:items-end">
+                  <span className="w-fit rounded-full bg-brand-gold-soft px-3 py-1.5 text-xs font-bold text-brand-gold-strong">
+                    {order.status === "awaiting_payment"
+                      ? "وافق العميل · بانتظار الدفع"
+                      : formatAdminStatus(order.status)}
+                  </span>
+                  {pendingOrderIds.has(order.orderId) ? (
+                    <span className="w-fit rounded-full bg-amber-100 px-3 py-1.5 text-xs font-bold text-amber-900">
+                      إثبات تحويل بانتظار المراجعة
+                    </span>
+                  ) : null}
+                </div>
               </div>
             </Link>
           ))}

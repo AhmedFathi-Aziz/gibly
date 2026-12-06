@@ -6,6 +6,7 @@ import { z } from "zod";
 import { getAuthorizedAdminContext } from "@/lib/auth/authorize";
 import {
   auditLogs,
+  notifications,
   orderDocuments,
   orderItems,
   orders,
@@ -16,6 +17,7 @@ import {
   shipmentTrackingEvents,
 } from "@/lib/db/schema";
 import { canTransitionOrderStatus, isOrderStatus } from "@/lib/orders/status";
+import { calculatePaymentConfirmation } from "@/lib/payments";
 
 export async function updateOrderStatus(formData: FormData) {
   const input = z
@@ -397,12 +399,14 @@ export async function recordPayment(formData: FormData) {
       ),
     );
   const confirmedTotal = Number(confirmed?.amountMinor ?? 0);
-  if (
-    input.status === "confirmed" &&
-    confirmedTotal + input.amountMinor > orderDetails.totalMinor
-  ) {
-    throw new Error("Confirmed payments cannot exceed the quotation total.");
-  }
+  const paymentConfirmation =
+    input.status === "confirmed"
+      ? calculatePaymentConfirmation({
+          quotationTotalMinor: orderDetails.totalMinor,
+          confirmedTotalMinor: confirmedTotal,
+          paymentAmountMinor: input.amountMinor,
+        })
+      : null;
 
   const now = new Date();
   await db.insert(payments).values({
@@ -416,10 +420,7 @@ export async function recordPayment(formData: FormData) {
     paidAt: input.status === "confirmed" ? now : null,
     createdAt: now,
   });
-  if (
-    input.status === "confirmed" &&
-    confirmedTotal + input.amountMinor === orderDetails.totalMinor
-  ) {
+  if (paymentConfirmation?.isFullyPaid) {
     await db
       .update(orders)
       .set({ status: "purchasing", updatedAt: now })
@@ -447,5 +448,139 @@ export async function recordPayment(formData: FormData) {
     }),
     createdAt: now,
   });
+  redirect(`/admin/orders/${input.orderId}`);
+}
+
+export async function reviewPaymentProof(formData: FormData) {
+  const input = z
+    .object({
+      orderId: z.string().uuid(),
+      paymentId: z.string().uuid(),
+      decision: z.enum(["confirmed", "failed"]),
+    })
+    .parse({
+      orderId: formData.get("orderId"),
+      paymentId: formData.get("paymentId"),
+      decision: formData.get("decision"),
+    });
+  const { db, session } = await getAuthorizedAdminContext(["payments.manage"]);
+  if (!session) redirect("/sign-in");
+
+  const [record] = await db
+    .select({
+      payment: payments,
+      orderStatus: orders.status,
+      customerUserId: orders.customerUserId,
+      totalMinor: quotations.totalMinor,
+      quoteCurrencyCode: quotations.currencyCode,
+    })
+    .from(payments)
+    .innerJoin(orders, eq(orders.id, payments.orderId))
+    .innerJoin(quotations, eq(quotations.id, orders.quotationId))
+    .where(
+      and(
+        eq(payments.id, input.paymentId),
+        eq(payments.orderId, input.orderId),
+      ),
+    )
+    .limit(1);
+  if (!record) throw new Error("Payment not found for this order.");
+  if (record.payment.status !== "pending") {
+    throw new Error("This payment has already been reviewed.");
+  }
+  if (record.orderStatus !== "awaiting_payment") {
+    throw new Error("This order is no longer awaiting payment.");
+  }
+  if (record.payment.currencyCode !== record.quoteCurrencyCode) {
+    throw new Error("Payment currency does not match the quotation.");
+  }
+
+  const [confirmed] = await db
+    .select({ amountMinor: sum(payments.amountMinor) })
+    .from(payments)
+    .where(
+      and(
+        eq(payments.orderId, input.orderId),
+        eq(payments.status, "confirmed"),
+        eq(payments.currencyCode, record.quoteCurrencyCode),
+      ),
+    );
+  const confirmedTotal = Number(confirmed?.amountMinor ?? 0);
+  const paymentConfirmation =
+    input.decision === "confirmed"
+      ? calculatePaymentConfirmation({
+          quotationTotalMinor: record.totalMinor,
+          confirmedTotalMinor: confirmedTotal,
+          paymentAmountMinor: record.payment.amountMinor,
+        })
+      : null;
+
+  const now = new Date();
+  const fullPaymentConfirmed = paymentConfirmation?.isFullyPaid ?? false;
+  const decisionMessage =
+    input.decision === "confirmed"
+      ? fullPaymentConfirmed
+        ? "Your payment was confirmed. The order is now being purchased."
+        : "Your payment was confirmed. The remaining balance is still due."
+      : "Your payment proof was rejected. Please contact the Gibly team and submit a new proof.";
+  await db.batch([
+    db
+      .update(payments)
+      .set({
+        status: input.decision,
+        paidAt: input.decision === "confirmed" ? now : null,
+      })
+      .where(
+        and(eq(payments.id, input.paymentId), eq(payments.status, "pending")),
+      ),
+    ...(fullPaymentConfirmed && input.decision === "confirmed"
+      ? [
+          db
+            .update(orders)
+            .set({ status: "purchasing", updatedAt: now })
+            .where(
+              and(
+                eq(orders.id, input.orderId),
+                eq(orders.status, "awaiting_payment"),
+              ),
+            ),
+          db.insert(orderStatusEvents).values({
+            id: crypto.randomUUID(),
+            orderId: input.orderId,
+            previousStatus: "awaiting_payment",
+            newStatus: "purchasing",
+            changedByUserId: session.user.id,
+            note: "Full payment proof confirmed",
+            createdAt: now,
+          }),
+        ]
+      : []),
+    db.insert(notifications).values({
+      id: crypto.randomUUID(),
+      userId: record.customerUserId,
+      type:
+        input.decision === "confirmed"
+          ? "payment_confirmed"
+          : "payment_proof_rejected",
+      title:
+        input.decision === "confirmed"
+          ? "Payment confirmed"
+          : "Payment proof needs attention",
+      message: decisionMessage,
+      createdAt: now,
+    }),
+    db.insert(auditLogs).values({
+      id: crypto.randomUUID(),
+      actorUserId: session.user.id,
+      action:
+        input.decision === "confirmed"
+          ? "payment.proof_confirmed"
+          : "payment.proof_rejected",
+      entityType: "payment",
+      entityId: input.paymentId,
+      detailsJson: JSON.stringify({ orderId: input.orderId }),
+      createdAt: now,
+    }),
+  ]);
   redirect(`/admin/orders/${input.orderId}`);
 }

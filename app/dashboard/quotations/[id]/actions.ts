@@ -70,81 +70,85 @@ export async function acceptQuotation(formData: FormData) {
   if (quotation.expiresAt && quotation.expiresAt.getTime() <= now.getTime()) {
     throw new Error("This quotation has expired.");
   }
-  await db
-    .update(quotations)
-    .set({
-      status: "accepted",
-      respondedAt: now,
-      updatedAt: now,
-    })
-    .where(eq(quotations.id, quotationId));
-
   const orderId = crypto.randomUUID();
-  await db.insert(orders).values({
-    id: orderId,
-    requestId: request.id,
-    quotationId,
-    customerUserId: session.user.id,
-    status: "awaiting_payment",
-    createdAt: now,
-    updatedAt: now,
-  });
-
-  await db.insert(orderStatusEvents).values({
-    id: crypto.randomUUID(),
-    orderId,
-    previousStatus: null,
-    newStatus: "awaiting_payment",
-    changedByUserId: session.user.id,
-    note: "Created after customer accepted quotation",
-    createdAt: now,
-  });
-
   const items = await db
     .select()
     .from(quotationItems)
     .where(eq(quotationItems.quotationId, quotationId));
+  const orderItemInsert =
+    items.length > 0
+      ? [
+          db.insert(orderItems).values(
+            items.map((item) => ({
+              id: crypto.randomUUID(),
+              orderId,
+              requestedProductId: item.requestedProductId,
+              description: item.description,
+              quantity: item.quantity,
+            })),
+          ),
+        ]
+      : [];
 
-  for (const item of items) {
-    await db.insert(orderItems).values({
+  await db.batch([
+    db
+      .update(quotations)
+      .set({
+        status: "accepted",
+        respondedAt: now,
+        updatedAt: now,
+      })
+      .where(eq(quotations.id, quotationId)),
+    db.insert(orders).values({
+      id: orderId,
+      requestId: request.id,
+      quotationId,
+      customerUserId: session.user.id,
+      status: "awaiting_payment",
+      createdAt: now,
+      updatedAt: now,
+    }),
+    db.insert(orderStatusEvents).values({
       id: crypto.randomUUID(),
       orderId,
-      requestedProductId: item.requestedProductId,
-      description: item.description,
-      quantity: item.quantity,
-    });
-  }
-
-  await db
-    .update(productRequests)
-    .set({ status: "awaiting_payment", updatedAt: now })
-    .where(eq(productRequests.id, request.id));
-  await db.insert(requestStatusEvents).values({
-    id: crypto.randomUUID(),
-    requestId: request.id,
-    previousStatus: request.status,
-    newStatus: "awaiting_payment",
-    changedByUserId: session.user.id,
-    note: "Quotation accepted",
-    createdAt: now,
-  });
-  await db.insert(notifications).values({
-    id: crypto.randomUUID(),
-    userId: session.user.id,
-    type: "quotation_accepted",
-    title: "Quotation accepted",
-    message:
-      "Your quotation was accepted. The team will record your manual payment once received.",
-    createdAt: now,
-  });
-  await db.insert(auditLogs).values({
-    id: crypto.randomUUID(),
-    actorUserId: session.user.id,
-    action: "quotation.accepted",
-    entityType: "quotation",
-    entityId: quotationId,
-    createdAt: now,
-  });
+      previousStatus: null,
+      newStatus: "awaiting_payment",
+      changedByUserId: session.user.id,
+      note: "Created after customer accepted quotation",
+      createdAt: now,
+    }),
+    ...orderItemInsert,
+    db
+      .update(productRequests)
+      .set({ status: "awaiting_payment", updatedAt: now })
+      .where(eq(productRequests.id, request.id)),
+    db.insert(requestStatusEvents).values({
+      id: crypto.randomUUID(),
+      requestId: request.id,
+      previousStatus: request.status,
+      newStatus: "awaiting_payment",
+      changedByUserId: session.user.id,
+      note: "Quotation accepted",
+      createdAt: now,
+    }),
+    db.insert(notifications).values({
+      id: crypto.randomUUID(),
+      userId: session.user.id,
+      type: "quotation_accepted",
+      title: "Quotation accepted",
+      message:
+        "Your quotation was accepted. The team will record your manual payment once received.",
+      createdAt: now,
+    }),
+    db.insert(auditLogs).values({
+      id: crypto.randomUUID(),
+      actorUserId: session.user.id,
+      action: "quotation.accepted",
+      entityType: "quotation",
+      entityId: quotationId,
+      createdAt: now,
+    }),
+  ]);
 
   redirect(`/dashboard/orders/${orderId}`);
 }

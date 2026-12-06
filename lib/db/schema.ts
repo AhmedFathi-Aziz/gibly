@@ -612,6 +612,9 @@ export const orderDocuments = sqliteTable(
     orderId: text("order_id")
       .notNull()
       .references(() => orders.id, { onDelete: "cascade" }),
+    paymentId: text("payment_id").references(() => payments.id, {
+      onDelete: "cascade",
+    }),
     documentType: text("document_type").notNull(),
     r2Key: text("r2_key").notNull(),
     originalName: text("original_name").notNull(),
@@ -619,5 +622,8 @@ export const orderDocuments = sqliteTable(
     sizeBytes: integer("size_bytes").notNull(),
     createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
   },
-  (table) => [index("order_documents_order_idx").on(table.orderId)],
+  (table) => [
+    index("order_documents_order_idx").on(table.orderId),
+    index("order_documents_payment_idx").on(table.paymentId),
+  ],
 );
