@@ -303,7 +303,7 @@ export function RequestForm({
         <button
           type="submit"
           disabled={pending}
-          className="h-11 rounded-full bg-brand-gold px-6 text-sm font-bold text-foreground disabled:opacity-60"
+          className="h-11 rounded-full bg-brand-gold px-6 text-sm font-bold text-white disabled:opacity-60"
         >
           {pending
             ? isArabic

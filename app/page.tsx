@@ -114,13 +114,13 @@ export default async function Home() {
       name: "IKEA",
       logo: "ikea",
       className:
-        "rounded-sm bg-[#ffda1a] px-3 py-1 font-black italic tracking-tight text-[#0051ba]",
+        "rounded-sm bg-[#0f766e] px-3 py-1 font-black italic tracking-tight text-white",
     },
     {
       name: "noon",
       logo: "noon",
       className:
-        "rounded-full bg-[#fff4bf] px-3 py-1 font-bold lowercase tracking-tight text-[#9a7200]",
+        "rounded-full bg-[#e6f4f1] px-3 py-1 font-bold lowercase tracking-tight text-[#0b3b38]",
     },
     {
       name: "NAMSHI",

@@ -153,7 +153,7 @@ export default async function AdminQuotationDetailPage({
           >
             <input type="hidden" name="quotationId" value={quotation.id} />
             {canRecoverAcceptedQuote ? (
-              <p className="mb-5 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm leading-6 text-amber-900">
+              <p className="mb-5 rounded-xl border border-emerald-300 bg-emerald-50 p-3 text-sm leading-6 text-emerald-900">
                 العرض مسجل كمقبول لكن لم يتم إنشاء طلب شراء. احفظ التعديلات
                 لإعادته إلى مسودة، ثم أرسله للعميل مرة أخرى.
               </p>
@@ -294,7 +294,7 @@ export default async function AdminQuotationDetailPage({
               <p className="mt-2 text-sm text-muted-foreground">
                 بعد الإرسال سيظهر عرض السعر الحالي للعميل للمراجعة.
               </p>
-              <PendingSubmitButton className="mt-4 h-10 w-full rounded-full bg-brand-gold text-sm font-bold">
+              <PendingSubmitButton className="mt-4 h-10 w-full rounded-full bg-brand-gold text-sm font-bold text-white">
                 إرسال عرض السعر
               </PendingSubmitButton>
             </form>

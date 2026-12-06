@@ -163,7 +163,7 @@ export default async function OrderDetailPage({
                       <input type="hidden" name="orderId" value={order.id} />
                       <PendingSubmitButton
                         pendingLabel="Confirming receipt..."
-                        className="h-10 rounded-full bg-brand-gold px-5 text-sm font-bold"
+                        className="h-10 rounded-full bg-brand-gold px-5 text-sm font-bold text-white"
                       >
                         Confirm receipt
                       </PendingSubmitButton>
@@ -276,7 +276,7 @@ export default async function OrderDetailPage({
                 </div>
               )}
               {order.status === "awaiting_payment" && hasPendingPayment ? (
-                <p className="mt-4 text-sm font-bold text-amber-700">
+                <p className="mt-4 text-sm font-bold text-emerald-700">
                   Your proof is waiting for the Gibly team to review it.
                 </p>
               ) : null}
@@ -313,7 +313,7 @@ export default async function OrderDetailPage({
                   </label>
                   <PendingSubmitButton
                     pendingLabel="Submitting proof..."
-                    className="h-10 rounded-full bg-brand-gold px-5 text-sm font-bold"
+                    className="h-10 rounded-full bg-brand-gold px-5 text-sm font-bold text-white"
                   >
                     Submit payment proof
                   </PendingSubmitButton>

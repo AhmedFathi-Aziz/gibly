@@ -176,7 +176,7 @@ export default async function QuotationDetailPage({
                   <input type="hidden" name="quotationId" value={quote.id} />
                   <PendingSubmitButton
                     pendingLabel="Accepting quotation..."
-                    className="h-11 w-full rounded-full bg-brand-gold text-sm font-bold text-foreground"
+                    className="h-11 w-full rounded-full bg-brand-gold text-sm font-bold text-white"
                   >
                     Accept quotation
                   </PendingSubmitButton>

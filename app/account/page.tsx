@@ -208,7 +208,7 @@ export default async function AccountPage() {
                 <input type="checkbox" name="isDefault" className="size-4" />
                 اجعل هذا العنوان الافتراضي
               </label>
-              <PendingSubmitButton className="mt-6 h-11 w-full rounded-full bg-brand-gold px-5 text-sm font-bold text-foreground transition-colors hover:bg-brand-gold/90 sm:w-auto">
+              <PendingSubmitButton className="mt-6 h-11 w-full rounded-full bg-brand-gold px-5 text-sm font-bold text-white transition-colors hover:bg-brand-gold-hover sm:w-auto">
                 حفظ العنوان
               </PendingSubmitButton>
             </form>

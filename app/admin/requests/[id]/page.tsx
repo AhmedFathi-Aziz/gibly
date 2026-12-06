@@ -283,7 +283,7 @@ export default async function AdminRequestDetailPage({
               placeholder="ملاحظة ستظهر للعميل (اختياري)"
               className="mt-3 w-full rounded-xl border border-border px-3 py-3 text-sm"
             />
-            <PendingSubmitButton className="mt-3 h-10 w-full rounded-full bg-brand-gold text-sm font-bold">
+            <PendingSubmitButton className="mt-3 h-10 w-full rounded-full bg-brand-gold text-sm font-bold text-white">
               حفظ الحالة
             </PendingSubmitButton>
           </form>

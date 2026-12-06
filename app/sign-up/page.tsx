@@ -100,7 +100,7 @@ export default function SignUpPage() {
         <button
           type="submit"
           disabled={pending}
-          className="mt-6 h-11 w-full rounded-full bg-brand-gold text-sm font-bold text-foreground disabled:opacity-60"
+          className="mt-6 h-11 w-full rounded-full bg-brand-gold text-sm font-bold text-white disabled:opacity-60"
         >
           {pending ? "جارٍ إنشاء الحساب..." : "إنشاء الحساب"}
         </button>

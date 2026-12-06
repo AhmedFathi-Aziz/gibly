@@ -24,7 +24,7 @@ export function CustomerNavigation({ activeHref }: { activeHref?: string }) {
         <div className="flex flex-wrap items-center gap-2">
           <Link
             href="/requests/new"
-            className="rounded-full bg-brand-gold px-3 py-2 text-sm font-bold text-foreground sm:px-4"
+            className="rounded-full bg-brand-gold px-3 py-2 text-sm font-bold text-white sm:px-4"
           >
             طلب منتج
           </Link>

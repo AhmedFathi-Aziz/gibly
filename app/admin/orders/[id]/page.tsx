@@ -289,7 +289,7 @@ export default async function AdminOrderDetailPage({
                 className="h-11 rounded-xl border border-border px-3 sm:col-span-2"
               />
             </div>
-            <PendingSubmitButton className="mt-4 h-10 rounded-full bg-brand-gold px-5 text-sm font-bold">
+            <PendingSubmitButton className="mt-4 h-10 rounded-full bg-brand-gold px-5 text-sm font-bold text-white">
               تسجيل الدفعة
             </PendingSubmitButton>
           </form>

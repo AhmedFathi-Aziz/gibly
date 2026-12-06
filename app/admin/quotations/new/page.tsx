@@ -307,7 +307,7 @@ export default async function NewQuotationPage({
             className="mt-2 h-11 w-full rounded-xl border border-border px-3"
           />
         </label>
-        <PendingSubmitButton className="mt-6 h-11 rounded-full bg-brand-gold px-6 text-sm font-bold text-foreground">
+        <PendingSubmitButton className="mt-6 h-11 rounded-full bg-brand-gold px-6 text-sm font-bold text-white">
           حفظ مسودة عرض السعر
         </PendingSubmitButton>
       </form>

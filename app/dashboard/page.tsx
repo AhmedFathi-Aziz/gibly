@@ -33,7 +33,7 @@ export default async function DashboardPage() {
           </div>
           <Link
             href="/requests/new"
-            className="inline-flex h-11 items-center justify-center rounded-full bg-brand-gold px-5 text-sm font-bold text-foreground"
+            className="inline-flex h-11 items-center justify-center rounded-full bg-brand-gold px-5 text-sm font-bold text-white"
           >
             اطلب منتجًا
           </Link>

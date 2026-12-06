@@ -77,7 +77,7 @@ export default async function AdminOrdersPage() {
             {acceptedAwaitingPaymentCount} طلب بانتظار الدفع بعد موافقة العميل
           </div>
           {pendingPayments.length > 0 ? (
-            <div className="rounded-xl bg-amber-100 px-4 py-3 text-sm font-bold text-amber-900">
+            <div className="rounded-xl bg-emerald-100 px-4 py-3 text-sm font-bold text-emerald-900">
               {pendingPayments.length} إثبات تحويل بانتظار المراجعة
             </div>
           ) : null}
@@ -123,7 +123,7 @@ export default async function AdminOrdersPage() {
                       : formatAdminStatus(order.status)}
                   </span>
                   {pendingOrderIds.has(order.orderId) ? (
-                    <span className="w-fit rounded-full bg-amber-100 px-3 py-1.5 text-xs font-bold text-amber-900">
+                    <span className="w-fit rounded-full bg-emerald-100 px-3 py-1.5 text-xs font-bold text-emerald-900">
                       إثبات تحويل بانتظار المراجعة
                     </span>
                   ) : null}
