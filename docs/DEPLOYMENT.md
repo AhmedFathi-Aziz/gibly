@@ -31,6 +31,15 @@ npm run preview
 
 ## Deploy
 
+For Cloudflare Workers Builds, configure:
+
+- Build command: `npm run build:cloudflare`
+- Deploy command: `npx wrangler deploy`
+
+`npm run build` only builds the Next.js app. The Cloudflare build command must
+run OpenNext to generate `.open-next/worker.js` and its compiled config before
+Wrangler deploys it.
+
 Use only after Cloudflare resources and binding IDs are configured:
 
 ```powershell
