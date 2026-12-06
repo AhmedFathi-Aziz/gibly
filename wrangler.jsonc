@@ -16,7 +16,7 @@
   ],
   "vars": {
     "NEXTJS_ENV": "development",
-    "BETTER_AUTH_URL": "http://127.0.0.1:8787",
+    "BETTER_AUTH_URL": "https://gibly.ahmedfathi-wf.workers.dev",
     "PAYMENT_PROVIDER": "unconfigured",
     "SHIPPING_PROVIDER": "manual",
     "EMAIL_PROVIDER": "mock",

@@ -31,6 +31,38 @@ npx wrangler kv namespace create gibly-production-assets
 npm run cf-typegen
 ```
 
+## Initialize D1
+
+Apply migrations before deploying, then seed the built-in roles and reference
+data. The seed script is idempotent and should be run once per database:
+
+```powershell
+npm run db:migrate:dev
+npm run db:seed:dev
+
+npm run db:migrate:production
+npm run db:seed:production
+```
+
+Registration requires the seeded `customer` role. Deploying migrations without
+the seed data causes account creation to fail when the role is assigned.
+
+## Authentication configuration
+
+Set `BETTER_AUTH_URL` to the public origin of the Worker being deployed. The
+top-level `gibly` Worker is configured for
+`https://gibly.ahmedfathi-wf.workers.dev`; update it if the public domain
+changes. Configure the signing secret as a Worker secret, not in `wrangler.jsonc`
+or a committed file:
+
+```powershell
+npx wrangler secret put BETTER_AUTH_SECRET --env=""
+```
+
+For the named development or production Workers, use `--env development` or
+`--env production` respectively. The secret must contain at least 32
+characters.
+
 OpenNext's incremental cache is configured as non-persistent, so deploy does
 not attempt to provision an R2 cache bucket. Private uploads use Workers KV
 instead. The free plan includes 1 GB of storage and 1,000 writes per day; KV
