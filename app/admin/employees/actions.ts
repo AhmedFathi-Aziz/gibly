@@ -4,20 +4,15 @@ import { eq } from "drizzle-orm";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getAuthorizedAdminContext } from "@/lib/auth/authorize";
+import { authUserIdSchema } from "@/lib/auth/user-id";
+import { employeeRoleIds } from "@/lib/auth/employee-roles";
 import { auditLogs, userRoles } from "@/lib/db/schema";
 
 export async function assignEmployeeRole(formData: FormData) {
   const input = z
     .object({
-      userId: z.string().uuid(),
-      roleId: z.enum([
-        "customer_support",
-        "purchasing",
-        "operations",
-        "finance",
-        "administrator",
-        "super_admin",
-      ]),
+      userId: authUserIdSchema,
+      roleId: z.enum(employeeRoleIds),
     })
     .parse({
       userId: formData.get("userId"),

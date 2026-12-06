@@ -21,6 +21,7 @@ import {
   assignRequest,
   updateRequestStatus,
 } from "./actions";
+import { employeeRoleIds } from "@/lib/auth/employee-roles";
 
 export default async function AdminRequestDetailPage({
   params,
@@ -87,16 +88,7 @@ export default async function AdminRequestDetailPage({
     .from(users)
     .innerJoin(userRoles, eq(userRoles.userId, users.id))
     .innerJoin(roles, eq(userRoles.roleId, roles.id))
-    .where(
-      inArray(roles.id, [
-        "customer_support",
-        "purchasing",
-        "operations",
-        "finance",
-        "administrator",
-        "super_admin",
-      ]),
-    );
+    .where(inArray(roles.id, employeeRoleIds));
 
   return (
     <div>

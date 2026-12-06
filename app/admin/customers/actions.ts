@@ -4,12 +4,13 @@ import { eq } from "drizzle-orm";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getAuthorizedAdminContext } from "@/lib/auth/authorize";
+import { authUserIdSchema } from "@/lib/auth/user-id";
 import { auditLogs, customerProfiles } from "@/lib/db/schema";
 
 export async function updateCustomerStatus(formData: FormData) {
   const input = z
     .object({
-      customerUserId: z.string().uuid(),
+      customerUserId: authUserIdSchema,
       status: z.enum(["active", "suspended"]),
     })
     .parse({

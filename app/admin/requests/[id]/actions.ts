@@ -1,14 +1,19 @@
 "use server";
 
-import { eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { authUserIdSchema } from "@/lib/auth/user-id";
+import { employeeRoleIds } from "@/lib/auth/employee-roles";
 import { getAuthorizedAdminContext } from "@/lib/auth/authorize";
 import {
   auditLogs,
   internalNotes,
   productRequests,
+  roles,
   requestStatusEvents,
+  userRoles,
+  users,
 } from "@/lib/db/schema";
 
 export async function updateRequestStatus(formData: FormData) {
@@ -71,7 +76,7 @@ export async function assignRequest(formData: FormData) {
   const input = z
     .object({
       requestId: z.string().uuid(),
-      employeeUserId: z.string().uuid().optional(),
+      employeeUserId: authUserIdSchema.optional(),
     })
     .parse({
       requestId: formData.get("requestId"),
@@ -79,6 +84,25 @@ export async function assignRequest(formData: FormData) {
     });
   const { db, session } = await getAuthorizedAdminContext(["requests.manage"]);
   if (!session) redirect("/sign-in");
+
+  if (input.employeeUserId) {
+    const [employee] = await db
+      .select({ id: users.id })
+      .from(users)
+      .innerJoin(userRoles, eq(userRoles.userId, users.id))
+      .innerJoin(roles, eq(userRoles.roleId, roles.id))
+      .where(
+        and(
+          eq(users.id, input.employeeUserId),
+          inArray(roles.id, employeeRoleIds),
+        ),
+      )
+      .limit(1);
+
+    if (!employee) {
+      throw new Error("Selected assignee is not an eligible employee.");
+    }
+  }
 
   const now = new Date();
   await db
