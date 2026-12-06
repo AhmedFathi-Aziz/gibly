@@ -56,6 +56,32 @@ export async function createProductRequest(formData: FormData) {
     );
   }
 
+  const uploadsByProduct = input.products.map((_, index) =>
+    formData
+      .getAll(`productImage_${index}`)
+      .filter(
+        (value): value is File =>
+          typeof File !== "undefined" &&
+          value instanceof File &&
+          value.size > 0,
+      ),
+  );
+  let totalUploadBytes = 0;
+  for (const files of uploadsByProduct) {
+    for (const file of files) {
+      if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+        throw new Error("Only JPG, PNG, and WebP images are allowed.");
+      }
+      if (file.size > 5 * 1024 * 1024) {
+        throw new Error("Each product image must be 5 MB or smaller.");
+      }
+      totalUploadBytes += file.size;
+      if (totalUploadBytes > 20 * 1024 * 1024) {
+        throw new Error("Product images must total 20 MB or less per request.");
+      }
+    }
+  }
+
   const now = new Date();
   const requestId = crypto.randomUUID();
 
@@ -99,23 +125,7 @@ export async function createProductRequest(formData: FormData) {
       createdAt: now,
     });
 
-    const files = formData
-      .getAll(`productImage_${index}`)
-      .filter(
-        (value): value is File =>
-          typeof File !== "undefined" &&
-          value instanceof File &&
-          value.size > 0,
-      );
-
-    for (const file of files) {
-      if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
-        throw new Error("Only JPG, PNG, and WebP images are allowed.");
-      }
-      if (file.size > 5 * 1024 * 1024) {
-        throw new Error("Each product image must be 5 MB or smaller.");
-      }
-
+    for (const file of uploadsByProduct[index]) {
       const extension =
         file.type === "image/png"
           ? "png"

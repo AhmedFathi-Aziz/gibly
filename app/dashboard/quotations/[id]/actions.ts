@@ -49,7 +49,20 @@ export async function acceptQuotation(formData: FormData) {
     await getOwnedQuotation(quotationId);
   if (!session) redirect("/sign-in");
 
-  if (!["sent", "clarification_requested"].includes(quotation.status)) {
+  const [existingOrder] = await db
+    .select({ id: orders.id, quotationId: orders.quotationId })
+    .from(orders)
+    .where(eq(orders.requestId, request.id))
+    .limit(1);
+  if (existingOrder?.quotationId === quotationId) {
+    redirect(`/dashboard/orders/${existingOrder.id}`);
+  }
+  if (existingOrder) {
+    throw new Error(
+      "Another quotation for this request has already been accepted.",
+    );
+  }
+  if (quotation.status !== "sent") {
     throw new Error("This quotation cannot be accepted in its current state.");
   }
 
@@ -66,49 +79,40 @@ export async function acceptQuotation(formData: FormData) {
     })
     .where(eq(quotations.id, quotationId));
 
-  const [existingOrder] = await db
-    .select({ id: orders.id })
-    .from(orders)
-    .where(eq(orders.quotationId, quotationId))
-    .limit(1);
+  const orderId = crypto.randomUUID();
+  await db.insert(orders).values({
+    id: orderId,
+    requestId: request.id,
+    quotationId,
+    customerUserId: session.user.id,
+    status: "awaiting_payment",
+    createdAt: now,
+    updatedAt: now,
+  });
 
-  let orderId = existingOrder?.id;
-  if (!orderId) {
-    orderId = crypto.randomUUID();
-    await db.insert(orders).values({
-      id: orderId,
-      requestId: request.id,
-      quotationId,
-      customerUserId: session.user.id,
-      status: "awaiting_payment",
-      createdAt: now,
-      updatedAt: now,
-    });
+  await db.insert(orderStatusEvents).values({
+    id: crypto.randomUUID(),
+    orderId,
+    previousStatus: null,
+    newStatus: "awaiting_payment",
+    changedByUserId: session.user.id,
+    note: "Created after customer accepted quotation",
+    createdAt: now,
+  });
 
-    await db.insert(orderStatusEvents).values({
+  const items = await db
+    .select()
+    .from(quotationItems)
+    .where(eq(quotationItems.quotationId, quotationId));
+
+  for (const item of items) {
+    await db.insert(orderItems).values({
       id: crypto.randomUUID(),
       orderId,
-      previousStatus: null,
-      newStatus: "awaiting_payment",
-      changedByUserId: session.user.id,
-      note: "Created after customer accepted quotation",
-      createdAt: now,
+      requestedProductId: item.requestedProductId,
+      description: item.description,
+      quantity: item.quantity,
     });
-
-    const items = await db
-      .select()
-      .from(quotationItems)
-      .where(eq(quotationItems.quotationId, quotationId));
-
-    for (const item of items) {
-      await db.insert(orderItems).values({
-        id: crypto.randomUUID(),
-        orderId,
-        requestedProductId: item.requestedProductId,
-        description: item.description,
-        quantity: item.quantity,
-      });
-    }
   }
 
   await db
@@ -130,7 +134,7 @@ export async function acceptQuotation(formData: FormData) {
     type: "quotation_accepted",
     title: "Quotation accepted",
     message:
-      "Your approved quotation is now awaiting configured payment confirmation.",
+      "Your quotation was accepted. The team will record your manual payment once received.",
     createdAt: now,
   });
   await db.insert(auditLogs).values({
@@ -207,6 +211,9 @@ export async function clarifyQuotation(formData: FormData) {
   if (quotation.status !== "sent") {
     throw new Error("Clarification is only available for sent quotations.");
   }
+  if (quotation.expiresAt && quotation.expiresAt.getTime() <= Date.now()) {
+    throw new Error("An expired quotation cannot be clarified.");
+  }
 
   const now = new Date();
   await db.insert(quotationMessages).values({
@@ -228,6 +235,15 @@ export async function clarifyQuotation(formData: FormData) {
     .update(productRequests)
     .set({ status: "quotation_clarification", updatedAt: now })
     .where(eq(productRequests.id, request.id));
+  await db.insert(requestStatusEvents).values({
+    id: crypto.randomUUID(),
+    requestId: request.id,
+    previousStatus: request.status,
+    newStatus: "quotation_clarification",
+    changedByUserId: session.user.id,
+    note: "Customer requested clarification",
+    createdAt: now,
+  });
   await db.insert(auditLogs).values({
     id: crypto.randomUUID(),
     actorUserId: session.user.id,

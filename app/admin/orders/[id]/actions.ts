@@ -1,6 +1,6 @@
 "use server";
 
-import { and, eq } from "drizzle-orm";
+import { and, eq, sum } from "drizzle-orm";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getAuthorizedAdminContext } from "@/lib/auth/authorize";
@@ -11,9 +11,11 @@ import {
   orders,
   orderStatusEvents,
   payments,
+  quotations,
   shipments,
   shipmentTrackingEvents,
 } from "@/lib/db/schema";
+import { canTransitionOrderStatus, isOrderStatus } from "@/lib/orders/status";
 
 export async function updateOrderStatus(formData: FormData) {
   const input = z
@@ -47,6 +49,55 @@ export async function updateOrderStatus(formData: FormData) {
     .where(eq(orders.id, input.orderId))
     .limit(1);
   if (!order) throw new Error("Order not found.");
+  if (!isOrderStatus(order.status)) {
+    throw new Error(`Unknown order status: ${order.status}.`);
+  }
+  if (!canTransitionOrderStatus(order.status, input.status)) {
+    throw new Error(
+      `Invalid order status transition: ${order.status} to ${input.status}.`,
+    );
+  }
+  if (
+    [
+      "preparing_shipment",
+      "shipped",
+      "in_transit",
+      "customs_clearance",
+      "out_for_delivery",
+      "delivered",
+    ].includes(input.status)
+  ) {
+    throw new Error("Update shipment statuses through the shipment form.");
+  }
+  if (order.status === input.status) {
+    redirect(`/admin/orders/${input.orderId}`);
+  }
+  if (order.status === "awaiting_payment" && input.status === "purchasing") {
+    const [quote] = await db
+      .select({
+        totalMinor: quotations.totalMinor,
+        currencyCode: quotations.currencyCode,
+      })
+      .from(quotations)
+      .where(eq(quotations.id, order.quotationId))
+      .limit(1);
+    if (!quote) throw new Error("Quotation not found.");
+    const [confirmed] = await db
+      .select({ amountMinor: sum(payments.amountMinor) })
+      .from(payments)
+      .where(
+        and(
+          eq(payments.orderId, order.id),
+          eq(payments.status, "confirmed"),
+          eq(payments.currencyCode, quote.currencyCode),
+        ),
+      );
+    if (Number(confirmed?.amountMinor ?? 0) < quote.totalMinor) {
+      throw new Error(
+        "The full quotation amount must be confirmed before purchasing.",
+      );
+    }
+  }
   const now = new Date();
   await db
     .update(orders)
@@ -202,6 +253,21 @@ export async function updateShipment(formData: FormData) {
   const { db, session } = await getAuthorizedAdminContext(["shipments.manage"]);
   if (!session) redirect("/sign-in");
 
+  const [order] = await db
+    .select()
+    .from(orders)
+    .where(eq(orders.id, input.orderId))
+    .limit(1);
+  if (!order) throw new Error("Order not found.");
+  if (!isOrderStatus(order.status)) {
+    throw new Error(`Unknown order status: ${order.status}.`);
+  }
+  if (!canTransitionOrderStatus(order.status, input.status)) {
+    throw new Error(
+      `Invalid shipment transition: ${order.status} to ${input.status}.`,
+    );
+  }
+
   const now = new Date();
   const [existing] = await db
     .select()
@@ -250,6 +316,21 @@ export async function updateShipment(formData: FormData) {
     eventAt: now,
     customerVisible: input.customerVisible,
   });
+  if (order.status !== input.status) {
+    await db
+      .update(orders)
+      .set({ status: input.status, updatedAt: now })
+      .where(eq(orders.id, order.id));
+    await db.insert(orderStatusEvents).values({
+      id: crypto.randomUUID(),
+      orderId: order.id,
+      previousStatus: order.status,
+      newStatus: input.status,
+      changedByUserId: session.user.id,
+      note: input.description,
+      createdAt: now,
+    });
+  }
   await db.insert(auditLogs).values({
     id: crypto.randomUUID(),
     actorUserId: session.user.id,
@@ -265,12 +346,12 @@ export async function recordPayment(formData: FormData) {
   const input = z
     .object({
       orderId: z.string().uuid(),
-      amountMinor: z.coerce.number().int().min(0),
+      amountMinor: z.coerce.number().int().min(1),
       currencyCode: z
         .string()
         .trim()
         .regex(/^[A-Z]{3}$/),
-      status: z.enum(["pending", "failed"]),
+      status: z.enum(["pending", "failed", "confirmed"]),
       provider: z.string().trim().max(200).optional(),
       providerReference: z.string().trim().max(500).optional(),
     })
@@ -285,6 +366,44 @@ export async function recordPayment(formData: FormData) {
   const { db, session } = await getAuthorizedAdminContext(["payments.manage"]);
   if (!session) redirect("/sign-in");
 
+  const [orderDetails] = await db
+    .select({
+      status: orders.status,
+      totalMinor: quotations.totalMinor,
+      currencyCode: quotations.currencyCode,
+    })
+    .from(orders)
+    .innerJoin(quotations, eq(quotations.id, orders.quotationId))
+    .where(eq(orders.id, input.orderId))
+    .limit(1);
+  if (!orderDetails) throw new Error("Order not found.");
+  if (orderDetails.status !== "awaiting_payment") {
+    throw new Error("Payments can only be recorded while awaiting payment.");
+  }
+  if (
+    input.amountMinor < 1 ||
+    input.currencyCode !== orderDetails.currencyCode
+  ) {
+    throw new Error("Payment must be positive and use the quotation currency.");
+  }
+  const [confirmed] = await db
+    .select({ amountMinor: sum(payments.amountMinor) })
+    .from(payments)
+    .where(
+      and(
+        eq(payments.orderId, input.orderId),
+        eq(payments.status, "confirmed"),
+        eq(payments.currencyCode, orderDetails.currencyCode),
+      ),
+    );
+  const confirmedTotal = Number(confirmed?.amountMinor ?? 0);
+  if (
+    input.status === "confirmed" &&
+    confirmedTotal + input.amountMinor > orderDetails.totalMinor
+  ) {
+    throw new Error("Confirmed payments cannot exceed the quotation total.");
+  }
+
   const now = new Date();
   await db.insert(payments).values({
     id: crypto.randomUUID(),
@@ -294,9 +413,27 @@ export async function recordPayment(formData: FormData) {
     status: input.status,
     provider: input.provider,
     providerReference: input.providerReference,
-    paidAt: null,
+    paidAt: input.status === "confirmed" ? now : null,
     createdAt: now,
   });
+  if (
+    input.status === "confirmed" &&
+    confirmedTotal + input.amountMinor === orderDetails.totalMinor
+  ) {
+    await db
+      .update(orders)
+      .set({ status: "purchasing", updatedAt: now })
+      .where(eq(orders.id, input.orderId));
+    await db.insert(orderStatusEvents).values({
+      id: crypto.randomUUID(),
+      orderId: input.orderId,
+      previousStatus: "awaiting_payment",
+      newStatus: "purchasing",
+      changedByUserId: session.user.id,
+      note: "Full manual payment confirmed",
+      createdAt: now,
+    });
+  }
   await db.insert(auditLogs).values({
     id: crypto.randomUUID(),
     actorUserId: session.user.id,

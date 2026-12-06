@@ -5,6 +5,7 @@ import { cookies } from "next/headers";
 import { connection } from "next/server";
 import {
   productRequests,
+  productImages,
   requestedProducts,
   requestStatusEvents,
 } from "@/lib/db/schema";
@@ -60,6 +61,14 @@ export default async function RequestDetailPage({
     .select()
     .from(requestedProducts)
     .where(eq(requestedProducts.requestId, request.id));
+  const images = await db
+    .select({
+      id: productImages.id,
+      requestedProductId: productImages.requestedProductId,
+      originalName: productImages.originalName,
+    })
+    .from(productImages)
+    .where(eq(productImages.requestId, request.id));
   const timeline = await db
     .select()
     .from(requestStatusEvents)
@@ -132,6 +141,28 @@ export default async function RequestDetailPage({
                       </span>{" "}
                       {product.variations}
                     </p>
+                  ) : null}
+                  {images.some(
+                    (image) => image.requestedProductId === product.id,
+                  ) ? (
+                    <div className="mt-3 flex flex-wrap gap-3">
+                      {images
+                        .filter(
+                          (image) => image.requestedProductId === product.id,
+                        )
+                        .map((image) => (
+                          <a
+                            key={image.id}
+                            href={`/api/product-images/${image.id}`}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="text-sm font-bold text-brand-gold-strong underline"
+                          >
+                            {isArabic ? "عرض الصورة" : "View image"}:{" "}
+                            {image.originalName}
+                          </a>
+                        ))}
+                    </div>
                   ) : null}
                 </div>
               </article>

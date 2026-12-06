@@ -29,6 +29,13 @@
       "when": 1796488858106,
       "tag": "0003_zippy_fantastic_four",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1796564966203,
+      "tag": "0004_customer_receipt",
+      "breakpoints": true
     }
   ]
 }

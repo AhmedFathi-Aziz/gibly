@@ -19,7 +19,10 @@ export default async function OrdersPage() {
   return (
     <main className="min-h-screen bg-background px-5 py-10">
       <div className="mx-auto max-w-5xl">
-        <Link href="/dashboard" className="text-sm font-bold text-brand-gold-strong">
+        <Link
+          href="/dashboard"
+          className="text-sm font-bold text-brand-gold-strong"
+        >
           ← Dashboard
         </Link>
         <h1 className="mt-5 text-4xl font-semibold tracking-[-0.035em]">
@@ -47,7 +50,9 @@ export default async function OrdersPage() {
                     </p>
                   </div>
                   <span className="rounded-full bg-brand-gold-soft px-3 py-1.5 text-xs font-bold text-brand-gold-strong">
-                    {formatStatus(order.status)}
+                    {formatStatus(
+                      order.customerReceivedAt ? "received" : order.status,
+                    )}
                   </span>
                 </div>
               </Link>

@@ -7,6 +7,7 @@ type QuotationItemInput = {
   quantity: string;
   unitPriceMinor: string;
   currencyCode: string;
+  requestedProductId: string;
 };
 
 type InitialQuotationItem = {
@@ -14,14 +15,23 @@ type InitialQuotationItem = {
   quantity: number;
   unitPriceMinor: number;
   currencyCode: string;
+  requestedProductId?: string | null;
+};
+
+type RequestedProductOption = {
+  id: string;
+  name: string;
+  quantity: number;
 };
 
 export function QuotationItemsEditor({
   initialItems,
   defaultCurrencyCode,
+  requestedProducts,
 }: {
   initialItems: InitialQuotationItem[];
   defaultCurrencyCode: string;
+  requestedProducts: RequestedProductOption[];
 }) {
   const [items, setItems] = useState<QuotationItemInput[]>(() =>
     initialItems.length
@@ -29,6 +39,7 @@ export function QuotationItemsEditor({
           ...item,
           quantity: String(item.quantity),
           unitPriceMinor: String(item.unitPriceMinor),
+          requestedProductId: item.requestedProductId ?? "",
         }))
       : [
           {
@@ -36,6 +47,7 @@ export function QuotationItemsEditor({
             quantity: "1",
             unitPriceMinor: "0",
             currencyCode: defaultCurrencyCode,
+            requestedProductId: "",
           },
         ],
   );
@@ -56,7 +68,8 @@ export function QuotationItemsEditor({
     <fieldset className="mt-5">
       <legend className="text-sm font-bold">بنود عرض السعر</legend>
       <p className="mt-1 text-xs leading-6 text-muted-foreground">
-        أدخل سعر الوحدة بأصغر قيمة للعملة: قرش للجنيه أو فلس للدرهم.
+        أدخل سعر الوحدة بأصغر قيمة للعملة: قرش للجنيه أو فلس للدرهم. يجب أن
+        تطابق عملة كل بند عملة العرض.
       </p>
       <div className="mt-4 space-y-4">
         {items.map((item, index) => (
@@ -80,6 +93,41 @@ export function QuotationItemsEditor({
               </button>
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
+              <label className="text-sm font-semibold sm:col-span-2">
+                منتج العميل المرتبط بهذا البند
+                <select
+                  name="itemRequestedProductId"
+                  value={item.requestedProductId}
+                  onChange={(event) =>
+                    setItems((current) =>
+                      current.map((currentItem, itemIndex) => {
+                        if (itemIndex !== index) return currentItem;
+                        const selected = requestedProducts.find(
+                          (product) => product.id === event.target.value,
+                        );
+                        return {
+                          ...currentItem,
+                          requestedProductId: event.target.value,
+                          ...(selected
+                            ? {
+                                description: selected.name,
+                                quantity: String(selected.quantity),
+                              }
+                            : {}),
+                        };
+                      }),
+                    )
+                  }
+                  className="mt-2 h-11 w-full rounded-xl border border-border bg-white px-3"
+                >
+                  <option value="">بند إضافي غير مرتبط بمنتج محدد</option>
+                  {requestedProducts.map((product) => (
+                    <option key={product.id} value={product.id}>
+                      {product.name} · الكمية {product.quantity}
+                    </option>
+                  ))}
+                </select>
+              </label>
               <label className="text-sm font-semibold sm:col-span-2">
                 وصف الصنف
                 <input
@@ -157,6 +205,7 @@ export function QuotationItemsEditor({
               quantity: "1",
               unitPriceMinor: "0",
               currencyCode: defaultCurrencyCode,
+              requestedProductId: "",
             },
           ])
         }

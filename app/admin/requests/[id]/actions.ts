@@ -14,6 +14,8 @@ import {
   requestStatusEvents,
   userRoles,
   users,
+  orders,
+  quotations,
 } from "@/lib/db/schema";
 
 export async function updateRequestStatus(formData: FormData) {
@@ -21,9 +23,13 @@ export async function updateRequestStatus(formData: FormData) {
     .object({
       requestId: z.string().uuid(),
       status: z.enum([
+        "request_submitted",
         "under_review",
         "quotation_prepared",
         "awaiting_customer_approval",
+        "quotation_rejected",
+        "quotation_clarification",
+        "awaiting_payment",
         "cancelled",
       ]),
       note: z.string().trim().max(2000).optional(),
@@ -42,6 +48,40 @@ export async function updateRequestStatus(formData: FormData) {
     .where(eq(productRequests.id, input.requestId))
     .limit(1);
   if (!request) throw new Error("Request not found.");
+  if (request.status === input.status) {
+    redirect(`/admin/requests/${input.requestId}`);
+  }
+  if (
+    input.status === "under_review" &&
+    request.status !== "request_submitted"
+  ) {
+    throw new Error("Only newly submitted requests can enter review.");
+  }
+  if (input.status === "cancelled") {
+    const [existingOrder] = await db
+      .select({ id: orders.id })
+      .from(orders)
+      .where(eq(orders.requestId, request.id))
+      .limit(1);
+    if (existingOrder) {
+      throw new Error(
+        "Requests with a created order cannot be cancelled here.",
+      );
+    }
+    await db
+      .update(quotations)
+      .set({ status: "cancelled", updatedAt: new Date() })
+      .where(
+        and(
+          eq(quotations.requestId, request.id),
+          inArray(quotations.status, [
+            "draft",
+            "sent",
+            "clarification_requested",
+          ]),
+        ),
+      );
+  }
 
   const now = new Date();
   await db

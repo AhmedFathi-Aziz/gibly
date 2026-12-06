@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { desc, eq } from "drizzle-orm";
+import { and, desc, eq, ne } from "drizzle-orm";
 import { getServerSession } from "@/lib/auth/get-session";
 import { connection } from "next/server";
 import { productRequests, quotations } from "@/lib/db/schema";
@@ -18,13 +18,21 @@ export default async function QuotationsPage() {
     })
     .from(quotations)
     .innerJoin(productRequests, eq(quotations.requestId, productRequests.id))
-    .where(eq(productRequests.customerUserId, session.user.id))
+    .where(
+      and(
+        eq(productRequests.customerUserId, session.user.id),
+        ne(quotations.status, "draft"),
+      ),
+    )
     .orderBy(desc(quotations.createdAt));
 
   return (
     <main className="min-h-screen bg-background px-5 py-10">
       <div className="mx-auto max-w-5xl">
-        <Link href="/dashboard" className="text-sm font-bold text-brand-gold-strong">
+        <Link
+          href="/dashboard"
+          className="text-sm font-bold text-brand-gold-strong"
+        >
           ← Dashboard
         </Link>
         <h1 className="mt-5 text-4xl font-semibold tracking-[-0.035em]">

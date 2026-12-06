@@ -1,6 +1,6 @@
 "use server";
 
-import { eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getAuthorizedAdminContext } from "@/lib/auth/authorize";
@@ -10,6 +10,7 @@ import {
   quotationItems,
   quotationRevisions,
   quotations,
+  requestedProducts,
   requestStatusEvents,
 } from "@/lib/db/schema";
 import { parseQuotationItems } from "@/lib/admin/quotation-form";
@@ -31,7 +32,6 @@ export async function createQuotation(formData: FormData) {
         .string()
         .trim()
         .regex(/^[A-Z]{3}$/),
-      exchangeRateMinor: z.coerce.number().int().min(1).optional(),
       serviceFeeMinor: z.coerce.number().int().min(0),
       shippingCostMinor: z.coerce.number().int().min(0),
       customsMinor: z.coerce.number().int().min(0),
@@ -43,7 +43,6 @@ export async function createQuotation(formData: FormData) {
     .parse({
       requestId: formData.get("requestId"),
       currencyCode: String(formData.get("currencyCode") ?? "").toUpperCase(),
-      exchangeRateMinor: formData.get("exchangeRateMinor") || undefined,
       serviceFeeMinor: formData.get("serviceFeeMinor"),
       shippingCostMinor: formData.get("shippingCostMinor"),
       customsMinor: formData.get("customsMinor"),
@@ -64,6 +63,58 @@ export async function createQuotation(formData: FormData) {
     .where(eq(productRequests.id, input.requestId))
     .limit(1);
   if (!request) throw new Error("Request not found.");
+  if (
+    !["request_submitted", "under_review", "quotation_rejected"].includes(
+      request.status,
+    )
+  ) {
+    throw new Error("This request is not available for a new quotation.");
+  }
+
+  const [existingQuotation] = await db
+    .select({ id: quotations.id })
+    .from(quotations)
+    .where(
+      and(
+        eq(quotations.requestId, request.id),
+        inArray(quotations.status, [
+          "draft",
+          "sent",
+          "clarification_requested",
+          "accepted",
+        ]),
+      ),
+    )
+    .limit(1);
+  if (existingQuotation) {
+    throw new Error("This request already has an active quotation.");
+  }
+
+  if (items.some((item) => item.currencyCode !== input.currencyCode)) {
+    throw new Error("Every quotation item must use the quotation currency.");
+  }
+  const requestedProductIds = items
+    .map((item) => item.requestedProductId)
+    .filter((id): id is string => Boolean(id));
+  if (new Set(requestedProductIds).size !== requestedProductIds.length) {
+    throw new Error("A requested product can only be quoted once.");
+  }
+  if (requestedProductIds.length) {
+    const linkedProducts = await db
+      .select({ id: requestedProducts.id })
+      .from(requestedProducts)
+      .where(
+        and(
+          eq(requestedProducts.requestId, request.id),
+          inArray(requestedProducts.id, requestedProductIds),
+        ),
+      );
+    if (linkedProducts.length !== requestedProductIds.length) {
+      throw new Error(
+        "A quotation item references a product from another request.",
+      );
+    }
+  }
 
   const itemParts = items.map(
     (item) => BigInt(item.unitPriceMinor) * BigInt(item.quantity),
@@ -77,9 +128,18 @@ export async function createQuotation(formData: FormData) {
     BigInt(input.taxesMinor),
     BigInt(input.otherChargesMinor),
   ]);
+  if (totalMinor <= 0) {
+    throw new Error("A quotation must have a positive total.");
+  }
   const now = new Date();
   const quotationId = crypto.randomUUID();
   const expiresAt = input.expiresAt ? new Date(input.expiresAt) : null;
+  if (
+    expiresAt &&
+    (!Number.isFinite(expiresAt.getTime()) || expiresAt <= now)
+  ) {
+    throw new Error("The quotation expiry must be a future date.");
+  }
 
   await db.insert(quotations).values({
     id: quotationId,
@@ -87,7 +147,6 @@ export async function createQuotation(formData: FormData) {
     revisionNumber: 1,
     status: "draft",
     currencyCode: input.currencyCode,
-    exchangeRateMinor: input.exchangeRateMinor,
     subtotalMinor,
     serviceFeeMinor: input.serviceFeeMinor,
     shippingCostMinor: input.shippingCostMinor,
@@ -110,6 +169,7 @@ export async function createQuotation(formData: FormData) {
     await db.insert(quotationItems).values({
       id: crypto.randomUUID(),
       quotationId,
+      requestedProductId: item.requestedProductId,
       description: item.description,
       quantity: item.quantity,
       unitPriceMinor: item.unitPriceMinor,

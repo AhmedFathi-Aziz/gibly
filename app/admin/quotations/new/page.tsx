@@ -1,4 +1,4 @@
-import { desc, eq, notInArray } from "drizzle-orm";
+import { desc, eq, inArray } from "drizzle-orm";
 import Link from "next/link";
 import { connection } from "next/server";
 import { getAuthorizedAdminContext } from "@/lib/auth/authorize";
@@ -8,7 +8,12 @@ import {
   formatAdminDate,
   formatAdminStatus,
 } from "@/lib/admin/format";
-import { productRequests, requestedProducts, users } from "@/lib/db/schema";
+import {
+  productImages,
+  productRequests,
+  requestedProducts,
+  users,
+} from "@/lib/db/schema";
 import { createQuotation } from "./actions";
 
 export default async function NewQuotationPage({
@@ -33,13 +38,21 @@ export default async function NewQuotationPage({
       })
       .from(productRequests)
       .innerJoin(users, eq(users.id, productRequests.customerUserId))
-      .where(notInArray(productRequests.status, ["cancelled"]))
+      .where(
+        inArray(productRequests.status, [
+          "request_submitted",
+          "under_review",
+          "quotation_rejected",
+        ]),
+      )
       .orderBy(desc(productRequests.createdAt))
       .limit(50);
 
     return (
       <div>
-        <p className="text-sm font-bold text-brand-gold-strong">إدارة التسعير</p>
+        <p className="text-sm font-bold text-brand-gold-strong">
+          إدارة التسعير
+        </p>
         <h1 className="mt-2 text-4xl font-semibold tracking-[-0.035em]">
           إنشاء عرض سعر
         </h1>
@@ -110,10 +123,44 @@ export default async function NewQuotationPage({
     );
   }
 
+  if (
+    !["request_submitted", "under_review", "quotation_rejected"].includes(
+      request.status,
+    )
+  ) {
+    return (
+      <div className="rounded-3xl border border-border bg-white p-8">
+        <h1 className="text-2xl font-bold">الطلب غير متاح لإنشاء عرض جديد</h1>
+        <p className="mt-2 text-sm text-muted-foreground">
+          قد يكون للطلب عرض قائم أو طلب شراء تم إنشاؤه بالفعل.
+        </p>
+        <Link
+          href="/admin/quotations/new"
+          className="mt-4 inline-flex rounded-full border border-border px-4 py-2 text-sm font-bold"
+        >
+          اختيار طلب آخر
+        </Link>
+      </div>
+    );
+  }
+
   const requestedItems = await db
     .select()
     .from(requestedProducts)
     .where(eq(requestedProducts.requestId, request.id));
+  const requestedImages = await db
+    .select({
+      id: productImages.id,
+      requestedProductId: productImages.requestedProductId,
+      originalName: productImages.originalName,
+    })
+    .from(productImages)
+    .where(eq(productImages.requestId, request.id));
+  const [customer] = await db
+    .select({ name: users.name, email: users.email })
+    .from(users)
+    .where(eq(users.id, request.customerUserId))
+    .limit(1);
 
   return (
     <div>
@@ -128,6 +175,9 @@ export default async function NewQuotationPage({
       </h1>
       <section className="mt-6 rounded-2xl border border-border bg-white p-5">
         <p className="font-bold">
+          العميل: {customer?.name ?? "—"} · {customer?.email ?? "—"}
+        </p>
+        <p className="font-bold">
           طلب {request.id.slice(0, 8)} ·{" "}
           {formatAdminCountry(request.originCountryCode)} →{" "}
           {formatAdminCountry(request.destinationCountryCode)}
@@ -135,6 +185,51 @@ export default async function NewQuotationPage({
         <p className="mt-2 text-sm text-muted-foreground">
           أدخل الأسعار والرسوم بدقة؛ سيظهر الإجمالي للعميل قبل تأكيده.
         </p>
+      </section>
+      <section className="mt-4 rounded-2xl border border-border bg-white p-5">
+        <h2 className="font-bold">المنتجات المطلوبة</h2>
+        <div className="mt-3 space-y-3">
+          {requestedItems.map((item) => (
+            <article key={item.id} className="rounded-xl bg-surface-subtle p-4">
+              <p className="font-bold">
+                {item.name} · الكمية {item.quantity}
+              </p>
+              <p className="mt-1 text-sm leading-6 text-muted-foreground">
+                {item.description}
+              </p>
+              {item.productUrl ? (
+                <a
+                  href={item.productUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="mt-2 inline-flex text-sm font-bold text-brand-gold-strong underline"
+                >
+                  فتح رابط المنتج
+                </a>
+              ) : null}
+              {item.preferredSize || item.preferredColor ? (
+                <p className="mt-2 text-xs text-muted-foreground">
+                  {item.preferredSize ? `المقاس: ${item.preferredSize}` : ""}
+                  {item.preferredSize && item.preferredColor ? " · " : ""}
+                  {item.preferredColor ? `اللون: ${item.preferredColor}` : ""}
+                </p>
+              ) : null}
+              {requestedImages
+                .filter((image) => image.requestedProductId === item.id)
+                .map((image) => (
+                  <a
+                    key={image.id}
+                    href={`/api/product-images/${image.id}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="mt-2 inline-flex text-sm font-bold text-brand-gold-strong underline"
+                  >
+                    عرض الصورة: {image.originalName}
+                  </a>
+                ))}
+            </article>
+          ))}
+        </div>
       </section>
 
       <form
@@ -156,18 +251,6 @@ export default async function NewQuotationPage({
             />
             <span className="mt-1 block text-xs font-normal text-muted-foreground">
               أدخل رمز العملة، مثل EGP أو AED.
-            </span>
-          </label>
-          <label className="text-sm font-semibold">
-            سعر الصرف (بالوحدات الصغرى)
-            <input
-              name="exchangeRateMinor"
-              type="number"
-              min={1}
-              className="mt-2 h-11 w-full rounded-xl border border-border px-3"
-            />
-            <span className="mt-1 block text-xs font-normal text-muted-foreground">
-              اختياري؛ اتركه فارغًا إذا لم ينطبق.
             </span>
           </label>
           {[
@@ -193,7 +276,13 @@ export default async function NewQuotationPage({
 
         <QuotationItemsEditor
           defaultCurrencyCode="EGP"
+          requestedProducts={requestedItems.map((item) => ({
+            id: item.id,
+            name: item.name,
+            quantity: item.quantity,
+          }))}
           initialItems={requestedItems.map((item) => ({
+            requestedProductId: item.id,
             description: item.name,
             quantity: item.quantity,
             unitPriceMinor: 0,

@@ -8,6 +8,10 @@ const quotationItemSchema = z.object({
     .string()
     .trim()
     .regex(/^[A-Z]{3}$/),
+  requestedProductId: z.preprocess(
+    (value) => (value === "" ? undefined : value),
+    z.string().uuid().optional(),
+  ),
 });
 
 const quotationItemsSchema = z.array(quotationItemSchema).min(1).max(50);
@@ -17,9 +21,10 @@ export function parseQuotationItems(formData: FormData) {
   const quantities = formData.getAll("itemQuantity");
   const unitPrices = formData.getAll("itemUnitPriceMinor");
   const currencies = formData.getAll("itemCurrencyCode");
+  const requestedProductIds = formData.getAll("itemRequestedProductId");
 
   if (
-    [quantities, unitPrices, currencies].some(
+    [quantities, unitPrices, currencies, requestedProductIds].some(
       (entries) => entries.length !== descriptions.length,
     )
   ) {
@@ -35,6 +40,7 @@ export function parseQuotationItems(formData: FormData) {
         typeof currencies[index] === "string"
           ? currencies[index].toUpperCase()
           : currencies[index],
+      requestedProductId: requestedProductIds[index],
     })),
   );
 }

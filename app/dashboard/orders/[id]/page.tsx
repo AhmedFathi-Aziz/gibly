@@ -12,6 +12,7 @@ import {
 } from "@/lib/db/schema";
 import { formatMinorAmount } from "@/lib/money";
 import { formatStatus } from "@/lib/status";
+import { confirmOrderReceipt } from "./actions";
 
 export default async function OrderDetailPage({
   params,
@@ -94,7 +95,7 @@ export default async function OrderDetailPage({
             </h1>
           </div>
           <span className="rounded-full bg-brand-gold-soft px-3 py-1.5 text-xs font-bold text-brand-gold-strong">
-            {formatStatus(order.status)}
+            {formatStatus(order.customerReceivedAt ? "received" : order.status)}
           </span>
         </div>
 
@@ -126,6 +127,35 @@ export default async function OrderDetailPage({
                 </div>
               )}
             </section>
+
+            {order.status === "delivered" ? (
+              <section className="rounded-3xl border border-border bg-white p-6">
+                {order.customerReceivedAt ? (
+                  <p className="text-sm font-bold text-green-700">
+                    You confirmed receipt on{" "}
+                    {new Date(order.customerReceivedAt).toLocaleString()}.
+                  </p>
+                ) : (
+                  <>
+                    <h2 className="text-lg font-bold">
+                      Did you receive your order?
+                    </h2>
+                    <p className="mt-2 text-sm text-muted-foreground">
+                      Confirm receipt to close the order.
+                    </p>
+                    <form action={confirmOrderReceipt} className="mt-4">
+                      <input type="hidden" name="orderId" value={order.id} />
+                      <button
+                        type="submit"
+                        className="h-10 rounded-full bg-brand-gold px-5 text-sm font-bold"
+                      >
+                        Confirm receipt
+                      </button>
+                    </form>
+                  </>
+                )}
+              </section>
+            ) : null}
 
             <section className="rounded-3xl border border-border bg-white p-6">
               <h2 className="text-xl font-bold">Shipment</h2>
@@ -193,7 +223,9 @@ export default async function OrderDetailPage({
               <h2 className="text-lg font-bold">Payments</h2>
               {customerPayments.length === 0 ? (
                 <p className="mt-4 text-sm text-muted-foreground">
-                  No payment records yet.
+                  Payment is arranged directly with the Gibly team. The order
+                  will move to purchasing after the team confirms the full
+                  payment.
                 </p>
               ) : (
                 <div className="mt-4 space-y-3">

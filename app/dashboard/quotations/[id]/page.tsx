@@ -34,7 +34,7 @@ export default async function QuotationDetailPage({
     )
     .limit(1);
 
-  if (!row) {
+  if (!row || row.quotation.status === "draft") {
     return (
       <main className="grid min-h-screen place-items-center bg-background">
         <div className="text-center">
@@ -66,7 +66,12 @@ export default async function QuotationDetailPage({
     .orderBy(asc(quotationMessages.createdAt));
 
   const quote = row.quotation;
-  const canRespond = ["sent", "clarification_requested"].includes(quote.status);
+  // This route is request-time rendered after connection(), so expiry is evaluated per visit.
+  const isExpired = Boolean(
+    // eslint-disable-next-line react-hooks/purity
+    quote.expiresAt && quote.expiresAt.getTime() <= Date.now(),
+  );
+  const canRespond = quote.status === "sent" && !isExpired;
 
   return (
     <main className="min-h-screen bg-background px-5 py-10">
@@ -87,7 +92,7 @@ export default async function QuotationDetailPage({
             </h1>
           </div>
           <span className="rounded-full bg-brand-gold-soft px-3 py-1.5 text-xs font-bold text-brand-gold-strong">
-            {formatStatus(quote.status)}
+            {formatStatus(isExpired ? "expired" : quote.status)}
           </span>
         </div>
 
@@ -145,6 +150,19 @@ export default async function QuotationDetailPage({
                 </span>
               </div>
             </div>
+            {quote.termsText ? (
+              <div className="mt-6 border-t border-border pt-5">
+                <h3 className="font-bold">Terms and notes</h3>
+                <p className="mt-2 whitespace-pre-wrap text-sm leading-7 text-muted-foreground">
+                  {quote.termsText}
+                </p>
+              </div>
+            ) : null}
+            {quote.expiresAt ? (
+              <p className="mt-4 text-sm text-muted-foreground">
+                Expires: {new Date(quote.expiresAt).toLocaleString()}
+              </p>
+            ) : null}
           </section>
 
           <aside className="space-y-4">
@@ -160,25 +178,23 @@ export default async function QuotationDetailPage({
                     Accept quotation
                   </button>
                 </form>
-                {quote.status === "sent" ? (
-                  <form action={clarifyQuotation} className="mt-3">
-                    <input type="hidden" name="quotationId" value={quote.id} />
-                    <textarea
-                      name="message"
-                      required
-                      minLength={3}
-                      rows={3}
-                      placeholder="Ask for clarification"
-                      className="w-full rounded-xl border border-border px-3 py-3 text-sm"
-                    />
-                    <button
-                      type="submit"
-                      className="mt-2 h-10 w-full rounded-full border border-border text-sm font-bold"
-                    >
-                      Request clarification
-                    </button>
-                  </form>
-                ) : null}
+                <form action={clarifyQuotation} className="mt-3">
+                  <input type="hidden" name="quotationId" value={quote.id} />
+                  <textarea
+                    name="message"
+                    required
+                    minLength={3}
+                    rows={3}
+                    placeholder="Ask for clarification"
+                    className="w-full rounded-xl border border-border px-3 py-3 text-sm"
+                  />
+                  <button
+                    type="submit"
+                    className="mt-2 h-10 w-full rounded-full border border-border text-sm font-bold"
+                  >
+                    Request clarification
+                  </button>
+                </form>
                 <form action={rejectQuotation} className="mt-3">
                   <input type="hidden" name="quotationId" value={quote.id} />
                   <button
@@ -188,6 +204,35 @@ export default async function QuotationDetailPage({
                     Reject quotation
                   </button>
                 </form>
+              </section>
+            ) : quote.status === "clarification_requested" ? (
+              <section className="rounded-3xl border border-border bg-white p-5">
+                <h2 className="text-lg font-bold">
+                  Waiting for the team&apos;s response
+                </h2>
+                <p className="mt-2 text-sm text-muted-foreground">
+                  You can accept or reject the offer after the team responds to
+                  your clarification.
+                </p>
+                <form action={rejectQuotation} className="mt-3">
+                  <input type="hidden" name="quotationId" value={quote.id} />
+                  <button
+                    type="submit"
+                    className="h-10 w-full rounded-full text-sm font-bold text-red-700"
+                  >
+                    Withdraw this quotation request
+                  </button>
+                </form>
+              </section>
+            ) : null}
+
+            {isExpired ? (
+              <section className="rounded-3xl border border-border bg-white p-5">
+                <h2 className="text-lg font-bold">Quotation expired</h2>
+                <p className="mt-2 text-sm text-muted-foreground">
+                  This offer can no longer be accepted. Contact the team for a
+                  revised offer.
+                </p>
               </section>
             ) : null}
 

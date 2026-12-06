@@ -41,7 +41,7 @@ export default async function AdminQuotationsPage() {
         </h1>
         {requests.length ? (
           <Link
-            href={`/admin/quotations/new?requestId=${requests[0].id}`}
+            href="/admin/quotations/new"
             className="inline-flex h-10 items-center rounded-full bg-primary px-4 text-sm font-bold text-white"
           >
             إنشاء عرض سعر

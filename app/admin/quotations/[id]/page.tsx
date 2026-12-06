@@ -5,8 +5,10 @@ import { connection } from "next/server";
 import {
   productRequests,
   quotationItems,
+  quotationMessages,
   quotations,
   quotationRevisions,
+  requestedProducts,
   users,
 } from "@/lib/db/schema";
 import { formatMinorAmount } from "@/lib/money";
@@ -17,7 +19,7 @@ import {
   formatAdminStatus,
 } from "@/lib/admin/format";
 import { QuotationItemsEditor } from "@/components/admin/quotation-items-editor";
-import { sendQuotation, updateQuotation } from "./actions";
+import { replyToQuotation, sendQuotation, updateQuotation } from "./actions";
 
 export default async function AdminQuotationDetailPage({
   params,
@@ -53,6 +55,18 @@ export default async function AdminQuotationDetailPage({
     .select()
     .from(quotationRevisions)
     .where(eq(quotationRevisions.quotationId, quotation.id));
+  const messages = await db
+    .select()
+    .from(quotationMessages)
+    .where(eq(quotationMessages.quotationId, quotation.id));
+  const requestedItems = await db
+    .select({
+      id: requestedProducts.id,
+      name: requestedProducts.name,
+      quantity: requestedProducts.quantity,
+    })
+    .from(requestedProducts)
+    .where(eq(requestedProducts.requestId, quotation.requestId));
   const [requestDetails] = await db
     .select({
       customerName: users.name,
@@ -127,16 +141,6 @@ export default async function AdminQuotationDetailPage({
                 className="mt-2 h-11 w-full rounded-xl border border-border px-3 uppercase"
               />
             </label>
-            <label className="text-sm font-semibold">
-              سعر الصرف (بالوحدات الصغرى)
-              <input
-                name="exchangeRateMinor"
-                type="number"
-                min={1}
-                defaultValue={quotation.exchangeRateMinor ?? ""}
-                className="mt-2 h-11 w-full rounded-xl border border-border px-3"
-              />
-            </label>
             {[
               ["serviceFeeMinor", "رسوم الخدمة", quotation.serviceFeeMinor],
               ["shippingCostMinor", "تكلفة الشحن", quotation.shippingCostMinor],
@@ -159,11 +163,13 @@ export default async function AdminQuotationDetailPage({
           </div>
           <QuotationItemsEditor
             defaultCurrencyCode={quotation.currencyCode}
+            requestedProducts={requestedItems}
             initialItems={items.map((item) => ({
               description: item.description,
               quantity: item.quantity,
               unitPriceMinor: item.unitPriceMinor,
               currencyCode: item.currencyCode,
+              requestedProductId: item.requestedProductId,
             }))}
           />
           <label className="mt-5 block text-sm font-semibold">
@@ -234,6 +240,53 @@ export default async function AdminQuotationDetailPage({
               </button>
             </form>
           ) : null}
+          <section className="rounded-3xl border border-border bg-white p-5">
+            <h2 className="text-lg font-bold">استفسارات العميل</h2>
+            {messages.length === 0 ? (
+              <p className="mt-4 text-sm text-muted-foreground">
+                لا توجد استفسارات على هذا العرض.
+              </p>
+            ) : (
+              <div className="mt-4 space-y-3">
+                {messages.map((message) => (
+                  <article
+                    key={message.id}
+                    className="rounded-xl bg-surface-subtle p-3 text-sm"
+                  >
+                    <p className="leading-7">{message.message}</p>
+                    <p className="mt-2 text-xs text-muted-foreground">
+                      {formatAdminDate(message.createdAt)}
+                    </p>
+                  </article>
+                ))}
+              </div>
+            )}
+            {quotation.status === "clarification_requested" ? (
+              <form
+                action={replyToQuotation}
+                className="mt-4 border-t border-border pt-4"
+              >
+                <input type="hidden" name="quotationId" value={quotation.id} />
+                <label className="block text-sm font-semibold">
+                  الرد على العميل
+                  <textarea
+                    name="message"
+                    required
+                    minLength={3}
+                    maxLength={2000}
+                    rows={3}
+                    className="mt-2 w-full rounded-xl border border-border px-3 py-3"
+                  />
+                </label>
+                <button
+                  type="submit"
+                  className="mt-3 h-10 w-full rounded-full border border-border text-sm font-bold"
+                >
+                  إرسال الرد
+                </button>
+              </form>
+            ) : null}
+          </section>
           <section className="rounded-3xl border border-border bg-white p-5">
             <h2 className="text-lg font-bold">سجل التعديلات</h2>
             {revisions.length === 0 ? (

@@ -4,6 +4,7 @@ import { getAuthorizedAdminContext } from "@/lib/auth/authorize";
 import { connection } from "next/server";
 import {
   internalNotes,
+  productImages,
   productRequests,
   requestedProducts,
   requestStatusEvents,
@@ -58,6 +59,14 @@ export default async function AdminRequestDetailPage({
     .select()
     .from(requestedProducts)
     .where(eq(requestedProducts.requestId, request.id));
+  const images = await db
+    .select({
+      id: productImages.id,
+      requestedProductId: productImages.requestedProductId,
+      originalName: productImages.originalName,
+    })
+    .from(productImages)
+    .where(eq(productImages.requestId, request.id));
   const [customer] = await db
     .select({ name: users.name, email: users.email })
     .from(users)
@@ -92,7 +101,10 @@ export default async function AdminRequestDetailPage({
 
   return (
     <div>
-      <Link href="/admin/requests" className="text-sm font-bold text-brand-gold-strong">
+      <Link
+        href="/admin/requests"
+        className="text-sm font-bold text-brand-gold-strong"
+      >
         ← طلبات المنتجات
       </Link>
       <div className="mt-5 flex items-center justify-between">
@@ -181,6 +193,25 @@ export default async function AdminRequestDetailPage({
                   {product.additionalNotes}
                 </p>
               ) : null}
+              {images.some(
+                (image) => image.requestedProductId === product.id,
+              ) ? (
+                <div className="mt-3 flex flex-wrap gap-3">
+                  {images
+                    .filter((image) => image.requestedProductId === product.id)
+                    .map((image) => (
+                      <a
+                        key={image.id}
+                        href={`/api/product-images/${image.id}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="text-sm font-bold text-brand-gold-strong underline"
+                      >
+                        عرض الصورة: {image.originalName}
+                      </a>
+                    ))}
+                </div>
+              ) : null}
             </article>
           ))}
         </section>
@@ -223,18 +254,26 @@ export default async function AdminRequestDetailPage({
               defaultValue={request.status}
               className="mt-4 h-11 w-full rounded-xl border border-border px-3"
             >
-              <option value="under_review">
-                {formatAdminStatus("under_review")}
+              <option value={request.status}>
+                {formatAdminStatus(request.status)}
               </option>
-              <option value="quotation_prepared">
-                {formatAdminStatus("quotation_prepared")}
-              </option>
-              <option value="awaiting_customer_approval">
-                {formatAdminStatus("awaiting_customer_approval")}
-              </option>
-              <option value="cancelled">
-                {formatAdminStatus("cancelled")}
-              </option>
+              {request.status === "request_submitted" ? (
+                <option value="under_review">
+                  {formatAdminStatus("under_review")}
+                </option>
+              ) : null}
+              {[
+                "request_submitted",
+                "under_review",
+                "quotation_prepared",
+                "awaiting_customer_approval",
+                "quotation_rejected",
+                "quotation_clarification",
+              ].includes(request.status) ? (
+                <option value="cancelled">
+                  {formatAdminStatus("cancelled")}
+                </option>
+              ) : null}
             </select>
             <textarea
               name="note"

@@ -15,6 +15,11 @@ import {
 } from "@/lib/db/schema";
 import { formatMinorAmount } from "@/lib/money";
 import {
+  getNextOrderStatuses,
+  isOrderStatus,
+  isShipmentStatus,
+} from "@/lib/orders/status";
+import {
   formatAdminCountry,
   formatAdminDate,
   formatAdminStatus,
@@ -47,7 +52,10 @@ export default async function AdminOrderDetailPage({
     return (
       <div>
         <h1 className="text-2xl font-bold">الطلب الشرائي غير موجود</h1>
-        <Link href="/admin/orders" className="mt-3 inline-block text-brand-gold-strong">
+        <Link
+          href="/admin/orders"
+          className="mt-3 inline-block text-brand-gold-strong"
+        >
           العودة إلى الطلبات الشرائية
         </Link>
       </div>
@@ -93,10 +101,27 @@ export default async function AdminOrderDetailPage({
         .where(eq(shipmentTrackingEvents.shipmentId, shipment.id))
         .orderBy(desc(shipmentTrackingEvents.eventAt))
     : [];
+  const availableShipmentStatuses = isOrderStatus(order.status)
+    ? Array.from(
+        new Set([
+          ...(isShipmentStatus(order.status) ? [order.status] : []),
+          ...getNextOrderStatuses(order.status).filter(isShipmentStatus),
+        ]),
+      )
+    : [];
+  const canManageShipment = availableShipmentStatuses.length > 0;
+  const canManageOrderStatus = [
+    "awaiting_payment",
+    "purchasing",
+    "purchased",
+  ].includes(order.status);
 
   return (
     <div>
-      <Link href="/admin/orders" className="text-sm font-bold text-brand-gold-strong">
+      <Link
+        href="/admin/orders"
+        className="text-sm font-bold text-brand-gold-strong"
+      >
         ← الطلبات الشرائية
       </Link>
       <div className="mt-5 flex items-center justify-between">
@@ -104,7 +129,9 @@ export default async function AdminOrderDetailPage({
           طلب شراء {order.id.slice(0, 8)}
         </h1>
         <span className="rounded-full bg-brand-gold-soft px-3 py-1.5 text-xs font-bold text-brand-gold-strong">
-          {formatAdminStatus(order.status)}
+          {formatAdminStatus(
+            order.customerReceivedAt ? "received" : order.status,
+          )}
         </span>
       </div>
 
@@ -148,170 +175,180 @@ export default async function AdminOrderDetailPage({
       </section>
 
       <div className="mt-8 grid gap-6 lg:grid-cols-2">
-        <form
-          action={updateOrderStatus}
-          className="rounded-3xl border border-border bg-white p-6"
-        >
-          <h2 className="text-xl font-bold">تحديث حالة الطلب</h2>
-          <input type="hidden" name="orderId" value={order.id} />
-          <select
-            name="status"
-            defaultValue={order.status}
-            className="mt-4 h-11 w-full rounded-xl border border-border px-3"
+        {canManageOrderStatus ? (
+          <form
+            action={updateOrderStatus}
+            className="rounded-3xl border border-border bg-white p-6"
           >
-            {[
-              "awaiting_payment",
-              "purchasing",
-              "purchased",
-              "preparing_shipment",
-              "shipped",
-              "in_transit",
-              "customs_clearance",
-              "out_for_delivery",
-              "delivered",
-              "cancelled",
-            ].map((status) => (
-              <option key={status} value={status}>
-                {formatAdminStatus(status)}
-              </option>
-            ))}
-          </select>
-          <textarea
-            name="note"
-            rows={3}
-            placeholder="ملاحظة عن تحديث الحالة (اختياري)"
-            className="mt-3 w-full rounded-xl border border-border px-3 py-3 text-sm"
-          />
-          <button
-            type="submit"
-            className="mt-4 h-10 rounded-full bg-primary px-5 text-sm font-bold text-white"
-          >
-            حفظ الحالة
-          </button>
-        </form>
-
-        <form
-          action={recordPayment}
-          className="rounded-3xl border border-border bg-white p-6"
-        >
-          <h2 className="text-xl font-bold">تسجيل دفعة</h2>
-          <input type="hidden" name="orderId" value={order.id} />
-          <div className="mt-4 grid gap-3 sm:grid-cols-2">
-            <input
-              name="amountMinor"
-              type="number"
-              min={0}
-              required
-              placeholder="المبلغ بالقرش/الفلس"
-              aria-label="المبلغ بالقرش أو الفلس"
-              className="h-11 rounded-xl border border-border px-3"
-            />
-            <input
-              name="currencyCode"
-              defaultValue="EGP"
-              pattern="[A-Z]{3}"
-              required
-              aria-label="رمز العملة"
-              placeholder="رمز العملة، مثل EGP"
-              className="h-11 rounded-xl border border-border px-3 uppercase"
-            />
+            <h2 className="text-xl font-bold">تحديث حالة الطلب</h2>
+            <input type="hidden" name="orderId" value={order.id} />
             <select
               name="status"
-              defaultValue="pending"
-              className="h-11 rounded-xl border border-border px-3"
+              defaultValue={order.status}
+              className="mt-4 h-11 w-full rounded-xl border border-border px-3"
             >
-              <option value="pending">{formatAdminStatus("pending")}</option>
-              <option value="failed">{formatAdminStatus("failed")}</option>
-            </select>
-            <input
-              name="provider"
-              placeholder="مزود الدفع"
-              aria-label="مزود الدفع"
-              className="h-11 rounded-xl border border-border px-3"
-            />
-            <input
-              name="providerReference"
-              placeholder="رقم مرجع الدفع"
-              aria-label="رقم مرجع الدفع"
-              className="h-11 rounded-xl border border-border px-3 sm:col-span-2"
-            />
-          </div>
-          <button
-            type="submit"
-            className="mt-4 h-10 rounded-full bg-brand-gold px-5 text-sm font-bold"
-          >
-            تسجيل الدفعة
-          </button>
-        </form>
-
-        <form
-          action={updateShipment}
-          className="rounded-3xl border border-border bg-white p-6"
-        >
-          <h2 className="text-xl font-bold">الشحن والتتبع</h2>
-          <input type="hidden" name="orderId" value={order.id} />
-          <div className="mt-4 grid gap-3 sm:grid-cols-2">
-            <input
-              name="providerName"
-              required
-              defaultValue={shipment?.providerName ?? ""}
-              placeholder="شركة الشحن"
-              aria-label="شركة الشحن"
-              className="h-11 rounded-xl border border-border px-3"
-            />
-            <input
-              name="trackingNumber"
-              required
-              defaultValue={shipment?.trackingNumber ?? ""}
-              placeholder="رقم التتبع"
-              aria-label="رقم التتبع"
-              className="h-11 rounded-xl border border-border px-3"
-            />
-            <select
-              name="status"
-              defaultValue={shipment?.status ?? "preparing_shipment"}
-              className="h-11 rounded-xl border border-border px-3"
-            >
-              {[
-                "preparing_shipment",
-                "shipped",
-                "in_transit",
-                "customs_clearance",
-                "out_for_delivery",
-                "delivered",
-              ].map((status) => (
+              {Array.from(
+                new Set([
+                  order.status,
+                  ...(isOrderStatus(order.status)
+                    ? getNextOrderStatuses(order.status).filter(
+                        (status) => !isShipmentStatus(status),
+                      )
+                    : []),
+                ]),
+              ).map((status) => (
                 <option key={status} value={status}>
                   {formatAdminStatus(status)}
                 </option>
               ))}
             </select>
-            <input
-              name="location"
-              placeholder="الموقع الحالي"
-              aria-label="الموقع الحالي"
-              className="h-11 rounded-xl border border-border px-3"
+            <textarea
+              name="note"
+              rows={3}
+              placeholder="ملاحظة عن تحديث الحالة (اختياري)"
+              className="mt-3 w-full rounded-xl border border-border px-3 py-3 text-sm"
             />
-          </div>
-          <textarea
-            name="description"
-            required
-            minLength={3}
-            rows={3}
-            placeholder="تحديث الشحنة الذي سيظهر للعميل"
-            aria-label="تحديث الشحنة الذي سيظهر للعميل"
-            className="mt-3 w-full rounded-xl border border-border px-3 py-3 text-sm"
-          />
-          <label className="mt-3 flex items-center gap-2 text-sm font-semibold">
-            <input type="checkbox" name="customerVisible" defaultChecked />
-            إظهار التحديث للعميل
-          </label>
-          <button
-            type="submit"
-            className="mt-4 h-10 rounded-full bg-primary px-5 text-sm font-bold text-white"
+            <button
+              type="submit"
+              className="mt-4 h-10 rounded-full bg-primary px-5 text-sm font-bold text-white"
+            >
+              حفظ الحالة
+            </button>
+          </form>
+        ) : null}
+
+        {order.status === "awaiting_payment" ? (
+          <form
+            action={recordPayment}
+            className="rounded-3xl border border-border bg-white p-6"
           >
-            حفظ تحديث الشحن
-          </button>
-        </form>
+            <h2 className="text-xl font-bold">تسجيل دفعة</h2>
+            <p className="mt-2 text-sm text-muted-foreground">
+              سجّل الدفعة بعد استلامها خارج التطبيق. تأكيد كامل قيمة العرض ينقل
+              الطلب تلقائيًا إلى مرحلة الشراء.
+            </p>
+            <input type="hidden" name="orderId" value={order.id} />
+            <div className="mt-4 grid gap-3 sm:grid-cols-2">
+              <input
+                name="amountMinor"
+                type="number"
+                min={1}
+                required
+                placeholder="المبلغ بالقرش/الفلس"
+                aria-label="المبلغ بالقرش أو الفلس"
+                className="h-11 rounded-xl border border-border px-3"
+              />
+              <input
+                name="currencyCode"
+                defaultValue={orderDetails?.currencyCode ?? "EGP"}
+                pattern="[A-Z]{3}"
+                required
+                aria-label="رمز العملة"
+                placeholder="رمز العملة، مثل EGP"
+                className="h-11 rounded-xl border border-border px-3 uppercase"
+              />
+              <select
+                name="status"
+                defaultValue="confirmed"
+                className="h-11 rounded-xl border border-border px-3"
+              >
+                <option value="pending">{formatAdminStatus("pending")}</option>
+                <option value="failed">{formatAdminStatus("failed")}</option>
+                <option value="confirmed">
+                  {formatAdminStatus("confirmed")}
+                </option>
+              </select>
+              <input
+                name="provider"
+                placeholder="مزود الدفع"
+                aria-label="مزود الدفع"
+                className="h-11 rounded-xl border border-border px-3"
+              />
+              <input
+                name="providerReference"
+                placeholder="رقم مرجع الدفع"
+                aria-label="رقم مرجع الدفع"
+                className="h-11 rounded-xl border border-border px-3 sm:col-span-2"
+              />
+            </div>
+            <button
+              type="submit"
+              className="mt-4 h-10 rounded-full bg-brand-gold px-5 text-sm font-bold"
+            >
+              تسجيل الدفعة
+            </button>
+          </form>
+        ) : null}
+
+        {canManageShipment ? (
+          <form
+            action={updateShipment}
+            className="rounded-3xl border border-border bg-white p-6"
+          >
+            <h2 className="text-xl font-bold">الشحن والتتبع</h2>
+            <input type="hidden" name="orderId" value={order.id} />
+            <div className="mt-4 grid gap-3 sm:grid-cols-2">
+              <input
+                name="providerName"
+                required
+                defaultValue={shipment?.providerName ?? ""}
+                placeholder="شركة الشحن"
+                aria-label="شركة الشحن"
+                className="h-11 rounded-xl border border-border px-3"
+              />
+              <input
+                name="trackingNumber"
+                required
+                defaultValue={shipment?.trackingNumber ?? ""}
+                placeholder="رقم التتبع"
+                aria-label="رقم التتبع"
+                className="h-11 rounded-xl border border-border px-3"
+              />
+              <select
+                name="status"
+                defaultValue={
+                  shipment?.status &&
+                  isShipmentStatus(shipment.status) &&
+                  availableShipmentStatuses.includes(shipment.status)
+                    ? shipment.status
+                    : availableShipmentStatuses[0]
+                }
+                className="h-11 rounded-xl border border-border px-3"
+              >
+                {availableShipmentStatuses.map((status) => (
+                  <option key={status} value={status}>
+                    {formatAdminStatus(status)}
+                  </option>
+                ))}
+              </select>
+              <input
+                name="location"
+                placeholder="الموقع الحالي"
+                aria-label="الموقع الحالي"
+                className="h-11 rounded-xl border border-border px-3"
+              />
+            </div>
+            <textarea
+              name="description"
+              required
+              minLength={3}
+              rows={3}
+              placeholder="تحديث الشحنة الذي سيظهر للعميل"
+              aria-label="تحديث الشحنة الذي سيظهر للعميل"
+              className="mt-3 w-full rounded-xl border border-border px-3 py-3 text-sm"
+            />
+            <label className="mt-3 flex items-center gap-2 text-sm font-semibold">
+              <input type="checkbox" name="customerVisible" defaultChecked />
+              إظهار التحديث للعميل
+            </label>
+            <button
+              type="submit"
+              className="mt-4 h-10 rounded-full bg-primary px-5 text-sm font-bold text-white"
+            >
+              حفظ تحديث الشحن
+            </button>
+          </form>
+        ) : null}
 
         <section className="rounded-3xl border border-border bg-white p-6">
           <h2 className="text-xl font-bold">تكاليف الشراء والمدفوعات</h2>
@@ -417,7 +454,9 @@ export default async function AdminOrderDetailPage({
                     {formatAdminStatus(event.newStatus)}
                   </p>
                   {event.note ? (
-                    <p className="mt-1 text-sm text-muted-foreground">{event.note}</p>
+                    <p className="mt-1 text-sm text-muted-foreground">
+                      {event.note}
+                    </p>
                   ) : null}
                   <p className="mt-1 text-xs text-muted-foreground">
                     {formatAdminDate(event.createdAt)}

@@ -278,8 +278,8 @@ export function RequestForm({
             </label>
             <label className="text-sm font-semibold md:col-span-2">
               {isArabic
-                ? "صور المنتج (JPG أو PNG أو WebP بحد أقصى 5 ميجابايت للصورة)"
-                : "Product images (JPG, PNG, or WebP; 5 MB each)"}
+                ? "صور المنتج (JPG أو PNG أو WebP بحد أقصى 5 ميجابايت للصورة و20 ميجابايت للطلب)"
+                : "Product images (JPG, PNG, or WebP; 5 MB each, 20 MB per request)"}
               <input
                 type="file"
                 name={`productImage_${index}`}
