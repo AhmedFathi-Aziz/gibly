@@ -1,14 +1,13 @@
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { eq } from "drizzle-orm";
 import { headers } from "next/headers";
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
-import { GiblyLogo } from "@/components/gibly-logo";
+import { CustomerNavigation } from "@/components/customer-navigation";
 import { createAuth } from "@/lib/auth";
 import { createDatabase } from "@/lib/db/client";
 import { addresses, customerProfiles, users } from "@/lib/db/schema";
-import { addAddress, signOutAccount, updateProfile } from "./actions";
+import { addAddress, updateProfile } from "./actions";
 
 export default async function AccountPage() {
   await connection();
@@ -43,187 +42,231 @@ export default async function AccountPage() {
     .orderBy(addresses.isDefault);
 
   return (
-    <main className="min-h-screen bg-background px-5 py-10">
-      <div className="mx-auto max-w-5xl">
-        <div className="flex items-center justify-between">
-          <div>
-            <Link href="/" aria-label="Gibly">
-              <GiblyLogo size={36} name="Gibly" />
-            </Link>
-            <h1 className="mt-4 text-4xl font-semibold tracking-[-0.035em]">
-              Your account
-            </h1>
-          </div>
-          <form action={signOutAccount}>
-            <button
-              type="submit"
-              className="h-10 rounded-full border border-border px-4 text-sm font-bold"
-            >
-              Sign out
-            </button>
-          </form>
-        </div>
-
-        <div className="mt-8 grid gap-6 lg:grid-cols-2">
-          <form
-            action={updateProfile}
-            className="rounded-3xl border border-border bg-white p-6"
-          >
-            <h2 className="text-xl font-bold">Profile</h2>
-            <label className="mt-6 block text-sm font-semibold" htmlFor="name">
-              Full name
-            </label>
-            <input
-              id="name"
-              name="name"
-              defaultValue={profile?.name ?? session.user.name}
-              required
-              className="mt-2 h-11 w-full rounded-xl border border-border px-3"
-            />
-            <label className="mt-5 block text-sm font-semibold" htmlFor="email">
-              Email
-            </label>
-            <input
-              id="email"
-              value={profile?.email ?? session.user.email}
-              readOnly
-              className="mt-2 h-11 w-full rounded-xl border border-border bg-surface-subtle px-3"
-            />
-            <label className="mt-5 block text-sm font-semibold" htmlFor="phone">
-              Phone
-            </label>
-            <input
-              id="phone"
-              name="phone"
-              defaultValue={profile?.phone ?? ""}
-              className="mt-2 h-11 w-full rounded-xl border border-border px-3"
-            />
-            <label
-              className="mt-5 block text-sm font-semibold"
-              htmlFor="preferredLocale"
-            >
-              Preferred language
-            </label>
-            <select
-              id="preferredLocale"
-              name="preferredLocale"
-              defaultValue={profile?.preferredLocale ?? "en"}
-              className="mt-2 h-11 w-full rounded-xl border border-border px-3"
-            >
-              <option value="en">English</option>
-              <option value="ar">Arabic</option>
-            </select>
-            <button
-              type="submit"
-              className="mt-6 h-11 rounded-full bg-primary px-5 text-sm font-bold text-white"
-            >
-              Save profile
-            </button>
-          </form>
-
-          <form
-            action={addAddress}
-            className="rounded-3xl border border-border bg-white p-6"
-          >
-            <h2 className="text-xl font-bold">Add delivery address</h2>
-            <div className="mt-6 grid gap-4 sm:grid-cols-2">
-              {[
-                ["label", "Label", "Home"],
-                ["fullName", "Recipient name", ""],
-                ["phone", "Phone", ""],
-                ["line1", "Address line 1", ""],
-                ["line2", "Address line 2", ""],
-                ["city", "City", ""],
-                ["stateProvince", "State / province", ""],
-                ["postalCode", "Postal code", ""],
-              ].map(([name, label, placeholder]) => (
-                <label
-                  key={name}
-                  className="text-sm font-semibold"
-                  htmlFor={name}
-                >
-                  {label}
-                  <input
-                    id={name}
-                    name={name}
-                    placeholder={placeholder}
-                    required={[
-                      "label",
-                      "fullName",
-                      "phone",
-                      "line1",
-                      "city",
-                    ].includes(name)}
-                    className="mt-2 h-11 w-full rounded-xl border border-border px-3"
-                  />
-                </label>
-              ))}
-            </div>
-            <label
-              className="mt-4 block text-sm font-semibold"
-              htmlFor="countryCode"
-            >
-              Country code
-            </label>
-            <input
-              id="countryCode"
-              name="countryCode"
-              defaultValue="EG"
-              maxLength={2}
-              pattern="[A-Za-z]{2}"
-              required
-              className="mt-2 h-11 w-full rounded-xl border border-border px-3 uppercase"
-            />
-            <label className="mt-4 flex items-center gap-2 text-sm font-semibold">
-              <input type="checkbox" name="isDefault" />
-              Make this the default address
-            </label>
-            <button
-              type="submit"
-              className="mt-6 h-11 rounded-full bg-brand-gold px-5 text-sm font-bold text-foreground"
-            >
-              Add address
-            </button>
-          </form>
-        </div>
-
-        <section className="mt-6 rounded-3xl border border-border bg-white p-6">
-          <h2 className="text-xl font-bold">Saved addresses</h2>
-          {customerAddresses.length === 0 ? (
-            <p className="mt-4 text-sm text-muted-foreground">
-              No delivery addresses have been added.
+    <>
+      <CustomerNavigation activeHref="/account" />
+      <main
+        lang="ar"
+        dir="rtl"
+        className="min-h-screen bg-background px-4 py-8 sm:px-5 sm:py-10"
+      >
+        <div className="mx-auto max-w-6xl">
+          <div className="mb-7">
+            <p className="text-sm font-bold text-brand-gold-strong">
+              حساب جيبلي
             </p>
-          ) : (
-            <div className="mt-5 grid gap-3 md:grid-cols-2">
-              {customerAddresses.map((address) => (
-                <article
-                  key={address.id}
-                  className="rounded-2xl border border-border p-4"
-                >
-                  <div className="flex items-center justify-between">
-                    <h3 className="font-bold">{address.label}</h3>
-                    {address.isDefault ? (
-                      <span className="rounded-full bg-brand-gold-soft px-2 py-1 text-xs font-bold text-brand-gold-strong">
-                        Default
-                      </span>
-                    ) : null}
-                  </div>
-                  <p className="mt-2 text-sm text-muted-foreground">
-                    {address.fullName}
-                    <br />
-                    {address.line1}
-                    {address.line2 ? `, ${address.line2}` : ""}
-                    <br />
-                    {address.city}
-                    {address.postalCode ? ` ${address.postalCode}` : ""},{" "}
-                    {address.countryCode}
-                  </p>
-                </article>
-              ))}
-            </div>
-          )}
-        </section>
-      </div>
-    </main>
+            <h1 className="mt-2 text-3xl font-semibold tracking-[-0.035em] sm:text-4xl">
+              الملف الشخصي والعناوين
+            </h1>
+            <p className="mt-2 text-sm leading-7 text-muted-foreground">
+              حدّث بياناتك واحفظ عناوين التوصيل لاستخدامها في طلباتك القادمة.
+            </p>
+          </div>
+
+          <div className="grid gap-6 lg:grid-cols-2">
+            <form
+              action={updateProfile}
+              className="rounded-3xl border border-border bg-white p-5 sm:p-6"
+            >
+              <h2 className="text-xl font-bold">بياناتك الشخصية</h2>
+              <p className="mt-2 text-sm text-muted-foreground">
+                تأكد من صحة بيانات التواصل لتسهيل متابعة طلباتك.
+              </p>
+              <label
+                className="mt-6 block text-sm font-semibold"
+                htmlFor="name"
+              >
+                الاسم الكامل
+              </label>
+              <input
+                id="name"
+                name="name"
+                defaultValue={profile?.name ?? session.user.name}
+                autoComplete="name"
+                required
+                minLength={2}
+                maxLength={100}
+                className="mt-2 h-11 w-full rounded-xl border border-border px-3"
+              />
+              <label
+                className="mt-5 block text-sm font-semibold"
+                htmlFor="email"
+              >
+                البريد الإلكتروني
+              </label>
+              <input
+                id="email"
+                type="email"
+                value={profile?.email ?? session.user.email}
+                readOnly
+                dir="ltr"
+                className="mt-2 h-11 w-full rounded-xl border border-border bg-surface-subtle px-3 text-left"
+              />
+              <p className="mt-1 text-xs text-muted-foreground">
+                لا يمكن تغيير البريد الإلكتروني من هذه الصفحة.
+              </p>
+              <label
+                className="mt-5 block text-sm font-semibold"
+                htmlFor="phone"
+              >
+                رقم الهاتف
+              </label>
+              <input
+                id="phone"
+                name="phone"
+                type="tel"
+                autoComplete="tel"
+                defaultValue={profile?.phone ?? ""}
+                maxLength={32}
+                className="mt-2 h-11 w-full rounded-xl border border-border px-3"
+              />
+              <label
+                className="mt-5 block text-sm font-semibold"
+                htmlFor="preferredLocale"
+              >
+                اللغة المفضلة
+              </label>
+              <select
+                id="preferredLocale"
+                name="preferredLocale"
+                defaultValue={profile?.preferredLocale ?? "ar"}
+                className="mt-2 h-11 w-full rounded-xl border border-border bg-white px-3"
+              >
+                <option value="ar">العربية</option>
+                <option value="en">English</option>
+              </select>
+              <button
+                type="submit"
+                className="mt-6 h-11 w-full rounded-full bg-primary px-5 text-sm font-bold text-white transition-colors hover:bg-primary/90 sm:w-auto"
+              >
+                حفظ التغييرات
+              </button>
+            </form>
+
+            <form
+              action={addAddress}
+              className="rounded-3xl border border-border bg-white p-5 sm:p-6"
+            >
+              <h2 className="text-xl font-bold">إضافة عنوان للتوصيل</h2>
+              <p className="mt-2 text-sm text-muted-foreground">
+                أضف عنوانًا واضحًا وبيانات مستلم يمكن التواصل معه.
+              </p>
+              <div className="mt-6 grid gap-4 sm:grid-cols-2">
+                {[
+                  ["label", "اسم مختصر للعنوان", "المنزل"],
+                  ["fullName", "اسم المستلم", ""],
+                  ["phone", "رقم هاتف المستلم", ""],
+                  ["line1", "العنوان بالتفصيل", ""],
+                  ["line2", "تفاصيل إضافية (اختياري)", ""],
+                  ["city", "المدينة", ""],
+                  ["stateProvince", "المحافظة أو الإمارة", ""],
+                  ["postalCode", "الرمز البريدي (اختياري)", ""],
+                ].map(([name, label, placeholder]) => (
+                  <label
+                    key={name}
+                    className="text-sm font-semibold"
+                    htmlFor={`address-${name}`}
+                  >
+                    {label}
+                    <input
+                      id={`address-${name}`}
+                      name={name}
+                      placeholder={placeholder}
+                      autoComplete={
+                        name === "fullName"
+                          ? "name"
+                          : name === "phone"
+                            ? "tel"
+                            : undefined
+                      }
+                      required={[
+                        "label",
+                        "fullName",
+                        "phone",
+                        "line1",
+                        "city",
+                      ].includes(name)}
+                      className="mt-2 h-11 w-full rounded-xl border border-border px-3"
+                    />
+                  </label>
+                ))}
+              </div>
+              <label
+                className="mt-4 block text-sm font-semibold"
+                htmlFor="countryCode"
+              >
+                الدولة
+              </label>
+              <select
+                id="countryCode"
+                name="countryCode"
+                defaultValue="EG"
+                required
+                className="mt-2 h-11 w-full rounded-xl border border-border bg-white px-3"
+              >
+                <option value="EG">مصر</option>
+                <option value="AE">الإمارات العربية المتحدة</option>
+              </select>
+              <label className="mt-4 flex items-center gap-2 text-sm font-semibold">
+                <input type="checkbox" name="isDefault" className="size-4" />
+                اجعل هذا العنوان الافتراضي
+              </label>
+              <button
+                type="submit"
+                className="mt-6 h-11 w-full rounded-full bg-brand-gold px-5 text-sm font-bold text-foreground transition-colors hover:bg-brand-gold/90 sm:w-auto"
+              >
+                حفظ العنوان
+              </button>
+            </form>
+          </div>
+
+          <section className="mt-6 rounded-3xl border border-border bg-white p-5 sm:p-6">
+            <h2 className="text-xl font-bold">عناوين التوصيل المحفوظة</h2>
+            {customerAddresses.length === 0 ? (
+              <p className="mt-4 text-sm text-muted-foreground">
+                لم تحفظ أي عنوان بعد. أضف عنوانًا لتسهيل طلباتك القادمة.
+              </p>
+            ) : (
+              <div className="mt-5 grid gap-3 md:grid-cols-2">
+                {customerAddresses.map((address) => (
+                  <article
+                    key={address.id}
+                    className="rounded-2xl border border-border p-4"
+                  >
+                    <div className="flex items-center justify-between gap-3">
+                      <h3 className="font-bold">{address.label}</h3>
+                      {address.isDefault ? (
+                        <span className="shrink-0 rounded-full bg-brand-gold-soft px-2 py-1 text-xs font-bold text-brand-gold-strong">
+                          العنوان الافتراضي
+                        </span>
+                      ) : null}
+                    </div>
+                    <p className="mt-2 text-sm leading-7 text-muted-foreground">
+                      {address.fullName}
+                      <br />
+                      {address.phone}
+                      <br />
+                      {address.line1}
+                      {address.line2 ? `، ${address.line2}` : ""}
+                      <br />
+                      {address.city}
+                      {address.stateProvince
+                        ? `، ${address.stateProvince}`
+                        : ""}
+                      {address.postalCode ? `، ${address.postalCode}` : ""}
+                      <br />
+                      {address.countryCode === "EG"
+                        ? "مصر"
+                        : address.countryCode === "AE"
+                          ? "الإمارات العربية المتحدة"
+                          : address.countryCode}
+                    </p>
+                  </article>
+                ))}
+              </div>
+            )}
+          </section>
+        </div>
+      </main>
+    </>
   );
 }
