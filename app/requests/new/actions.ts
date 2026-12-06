@@ -11,22 +11,7 @@ import {
   requestedProducts,
   requestStatusEvents,
 } from "@/lib/db/schema";
-
-const productSchema = z.object({
-  name: z.string().trim().min(2).max(200),
-  productUrl: z.string().trim().url().max(2000).optional(),
-  description: z.string().trim().min(10).max(3000),
-  categoryId: z.preprocess(
-    (value) =>
-      typeof value === "string" && value.trim() ? value.trim() : undefined,
-    z.string().trim().min(1).optional(),
-  ),
-  quantity: z.coerce.number().int().min(1).max(99),
-  preferredSize: z.string().trim().max(100).optional(),
-  preferredColor: z.string().trim().max(100).optional(),
-  variations: z.string().trim().max(500).optional(),
-  additionalNotes: z.string().trim().max(2000).optional(),
-});
+import { productRequestSchema } from "@/lib/requests/product-schema";
 
 export async function createProductRequest(formData: FormData) {
   const { env, db, session } = await getServerSession();
@@ -45,7 +30,7 @@ export async function createProductRequest(formData: FormData) {
         .trim()
         .regex(/^[A-Z]{2}$/),
       customerNotes: z.string().trim().max(3000).optional(),
-      products: z.array(productSchema).min(1).max(20),
+      products: z.array(productRequestSchema).min(1).max(20),
     })
     .parse({
       originCountryCode: String(

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   formatAdminCountry,
+  formatAdminNumber,
   formatAdminRole,
   formatAdminRevisionReason,
   formatAdminStatus,
@@ -26,5 +27,9 @@ describe("admin Arabic labels", () => {
       "إنشاء العرض لأول مرة",
     );
     expect(formatAdminRevisionReason("custom reason")).toBe("custom reason");
+  });
+
+  it("formats dashboard numbers with Western digits", () => {
+    expect(formatAdminNumber(12345)).toBe("12,345");
   });
 });

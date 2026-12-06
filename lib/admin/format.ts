@@ -61,7 +61,7 @@ export function formatAdminDate(value: Date | number) {
 }
 
 export function formatAdminNumber(value: number) {
-  return new Intl.NumberFormat("ar-EG").format(value);
+  return new Intl.NumberFormat("en-US").format(value);
 }
 
 export function formatAdminRevisionReason(reason: string) {

@@ -7,4 +7,8 @@ describe("formatStatus", () => {
       "Awaiting Customer Approval",
     );
   });
+
+  it("translates known statuses into Arabic when requested", () => {
+    expect(formatStatus("request_submitted", "ar")).toBe("تم استلام الطلب");
+  });
 });

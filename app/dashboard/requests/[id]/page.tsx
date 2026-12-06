@@ -1,12 +1,14 @@
 import Link from "next/link";
 import { and, desc, eq } from "drizzle-orm";
 import { getServerSession } from "@/lib/auth/get-session";
+import { cookies } from "next/headers";
 import { connection } from "next/server";
 import {
   productRequests,
   requestedProducts,
   requestStatusEvents,
 } from "@/lib/db/schema";
+import { normalizeLocale } from "@/lib/i18n";
 import { formatStatus } from "@/lib/status";
 
 export const instant = false;
@@ -18,6 +20,12 @@ export default async function RequestDetailPage({
 }) {
   await connection();
   const { id } = await params;
+  const cookieStore = await cookies();
+  const locale = normalizeLocale(cookieStore.get("gibly_locale")?.value);
+  const isArabic = locale === "ar";
+  const countryNames: Record<string, string> = isArabic
+    ? { EG: "مصر", AE: "الإمارات العربية المتحدة" }
+    : {};
   const { db, session } = await getServerSession();
   if (!session) return null;
 
@@ -36,12 +44,14 @@ export default async function RequestDetailPage({
     return (
       <main className="grid min-h-screen place-items-center bg-background px-5">
         <div className="text-center">
-          <h1 className="text-2xl font-bold">Request not found</h1>
+          <h1 className="text-2xl font-bold">
+            {isArabic ? "لم يتم العثور على الطلب" : "Request not found"}
+          </h1>
           <Link
             href="/dashboard/requests"
             className="mt-4 inline-block font-bold text-brand-gold-strong"
           >
-            Back to requests
+            {isArabic ? "العودة إلى الطلبات" : "Back to requests"}
           </Link>
         </div>
       </main>
@@ -65,19 +75,21 @@ export default async function RequestDetailPage({
           href="/dashboard/requests"
           className="text-sm font-bold text-brand-gold-strong"
         >
-          ← Requests
+          {isArabic ? "← الطلبات" : "← Requests"}
         </Link>
         <div className="mt-5 flex items-center justify-between">
           <div>
             <p className="text-xs font-bold uppercase tracking-[0.16em] text-muted-foreground">
-              Request {request.id.slice(0, 8)}
+              {isArabic ? "الطلب" : "Request"} {request.id.slice(0, 8)}
             </p>
             <h1 className="mt-2 text-4xl font-semibold tracking-[-0.035em]">
-              {request.originCountryCode} → {request.destinationCountryCode}
+              {isArabic
+                ? `من ${countryNames[request.originCountryCode] ?? request.originCountryCode} إلى ${countryNames[request.destinationCountryCode] ?? request.destinationCountryCode}`
+                : `${request.originCountryCode} → ${request.destinationCountryCode}`}
             </h1>
           </div>
           <span className="rounded-full bg-brand-gold-soft px-3 py-1.5 text-xs font-bold text-brand-gold-strong">
-            {formatStatus(request.status)}
+            {formatStatus(request.status, locale)}
           </span>
         </div>
 
@@ -94,24 +106,32 @@ export default async function RequestDetailPage({
                 </p>
                 <div className="mt-4 grid gap-2 text-sm sm:grid-cols-2">
                   <p>
-                    <span className="font-bold">Quantity:</span>{" "}
+                    <span className="font-bold">
+                      {isArabic ? "الكمية:" : "Quantity:"}
+                    </span>{" "}
                     {product.quantity}
                   </p>
                   {product.preferredSize ? (
                     <p>
-                      <span className="font-bold">Size:</span>{" "}
+                      <span className="font-bold">
+                        {isArabic ? "المقاس:" : "Size:"}
+                      </span>{" "}
                       {product.preferredSize}
                     </p>
                   ) : null}
                   {product.preferredColor ? (
                     <p>
-                      <span className="font-bold">Color:</span>{" "}
+                      <span className="font-bold">
+                        {isArabic ? "اللون:" : "Color:"}
+                      </span>{" "}
                       {product.preferredColor}
                     </p>
                   ) : null}
                   {product.variations ? (
                     <p>
-                      <span className="font-bold">Variations:</span>{" "}
+                      <span className="font-bold">
+                        {isArabic ? "التفاصيل:" : "Variations:"}
+                      </span>{" "}
                       {product.variations}
                     </p>
                   ) : null}
@@ -121,7 +141,9 @@ export default async function RequestDetailPage({
           </section>
 
           <aside className="rounded-3xl border border-border bg-white p-6">
-            <h2 className="text-lg font-bold">Status timeline</h2>
+            <h2 className="text-lg font-bold">
+              {isArabic ? "سجل حالة الطلب" : "Status timeline"}
+            </h2>
             <div className="mt-5 space-y-4">
               {timeline.map((event) => (
                 <div
@@ -129,10 +151,14 @@ export default async function RequestDetailPage({
                   className="border-l-2 border-brand-gold pl-4"
                 >
                   <p className="text-sm font-bold">
-                    {formatStatus(event.newStatus)}
+                    {formatStatus(event.newStatus, locale)}
                   </p>
                   {event.note ? (
-                    <p className="mt-1 text-xs text-muted-foreground">{event.note}</p>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      {isArabic && event.note === "Submitted by customer"
+                        ? "تم الإرسال بواسطة العميل"
+                        : event.note}
+                    </p>
                   ) : null}
                 </div>
               ))}
