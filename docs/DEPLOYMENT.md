@@ -4,13 +4,13 @@
 
 - A Cloudflare account with Workers, D1, and R2 available
 - Cloudflare authentication through `npx wrangler login`
-- Separate development and production database and bucket resources
+- Separate development and production D1 databases and private asset R2 buckets
 
 ## Configure Cloudflare
 
 1. Copy `.env.example` and `.dev.vars.example` when needed.
 2. Create development and production D1 databases.
-3. Create separate cache and asset R2 buckets.
+3. Enable R2 and create separate private asset buckets for development and production.
 4. Replace all `REPLACE_WITH_*_DATABASE_ID` values in `wrangler.jsonc`.
 5. Never commit API tokens or account secrets.
 6. Generate Worker types:
@@ -18,6 +18,10 @@
 ```powershell
 npm run cf-typegen
 ```
+
+OpenNext's incremental cache is configured as non-persistent, so deploy does
+not attempt to provision an R2 cache bucket. R2 is still required for private
+file uploads; those requests will not work until the asset buckets exist.
 
 ## Local validation
 

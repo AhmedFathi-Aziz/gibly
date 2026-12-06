@@ -5,7 +5,7 @@
 Before deployment:
 
 1. Create the production D1 database.
-2. Create separate production R2 cache and asset buckets.
+2. Enable R2 and create the production private asset bucket.
 3. Replace placeholder database IDs in `wrangler.jsonc`.
 4. Replace the production `BETTER_AUTH_URL`.
 5. Set `BETTER_AUTH_SECRET` as a Cloudflare secret.

@@ -32,10 +32,6 @@
   ],
   "r2_buckets": [
     {
-      "binding": "NEXT_INC_CACHE_R2_BUCKET",
-      "bucket_name": "gibly-development-cache",
-    },
-    {
       "binding": "GIBLY_ASSETS",
       "bucket_name": "gibly-development-assets",
     },
@@ -67,10 +63,6 @@
       ],
       "r2_buckets": [
         {
-          "binding": "NEXT_INC_CACHE_R2_BUCKET",
-          "bucket_name": "gibly-development-cache",
-        },
-        {
           "binding": "GIBLY_ASSETS",
           "bucket_name": "gibly-development-assets",
         },
@@ -101,10 +93,6 @@
         },
       ],
       "r2_buckets": [
-        {
-          "binding": "NEXT_INC_CACHE_R2_BUCKET",
-          "bucket_name": "gibly-production-cache",
-        },
         {
           "binding": "GIBLY_ASSETS",
           "bucket_name": "gibly-production-assets",

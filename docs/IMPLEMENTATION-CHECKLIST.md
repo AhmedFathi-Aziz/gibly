@@ -9,12 +9,12 @@
 - [x] Configure Wrangler
 - [x] Configure D1 bindings
 - [x] Configure Drizzle ORM entry points
-- [x] Prepare R2 cache and asset bindings
+- [x] Prepare private asset R2 bindings
 - [x] Prepare environment examples
 - [x] Add a basic international commerce homepage shell
 - [x] Document architecture and deployment
 - [ ] Create real Cloudflare D1 database IDs
-- [ ] Create real R2 buckets
+- [ ] Create real private asset R2 buckets
 - [ ] Configure production secrets
 - [ ] Run an authenticated Cloudflare preview or deployment
 

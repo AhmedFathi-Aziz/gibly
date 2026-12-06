@@ -37,9 +37,12 @@ The Drizzle schema is intentionally database-neutral where practical so business
 
 - `DB`: Cloudflare D1
 - `GIBLY_ASSETS`: private R2 application assets
-- `NEXT_INC_CACHE_R2_BUCKET`: OpenNext incremental cache
 - `ASSETS`: static application assets
 - `WORKER_SELF_REFERENCE`: OpenNext service reference
+
+OpenNext uses a non-persistent incremental cache, so deployment does not need
+to provision an R2 cache bucket. R2 remains required for private application
+uploads.
 
 ## Security boundaries
 
