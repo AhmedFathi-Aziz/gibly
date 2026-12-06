@@ -122,15 +122,15 @@ export async function createProductRequest(formData: FormData) {
           : file.type === "image/webp"
             ? "webp"
             : "jpg";
-      const r2Key = `requests/${requestId}/products/${requestedProductId}/${crypto.randomUUID()}.${extension}`;
-      await env.GIBLY_ASSETS.put(r2Key, file, {
-        httpMetadata: { contentType: file.type },
+      const assetKey = `requests/${requestId}/products/${requestedProductId}/${crypto.randomUUID()}.${extension}`;
+      await env.GIBLY_ASSETS.put(assetKey, await file.arrayBuffer(), {
+        metadata: { contentType: file.type },
       });
       await db.insert(productImages).values({
         id: crypto.randomUUID(),
         requestId,
         requestedProductId,
-        r2Key,
+        r2Key: assetKey,
         originalName: file.name,
         mimeType: file.type,
         sizeBytes: file.size,

@@ -8,7 +8,7 @@ Gibly uses a modular monolith:
 - Application: server actions and route handlers
 - Business logic: independent modules for requests, quotations, orders, payments, shipping, customers, and administration
 - Data access: Drizzle ORM with D1
-- Infrastructure: Cloudflare Workers, D1, R2, Queues, and Cron Triggers
+- Infrastructure: Cloudflare Workers, D1, KV, Queues, and Cron Triggers
 - External integrations: adapters for payments, shipping, email, WhatsApp, currency exchange, and storage
 
 The application is currently at the Phase 1 foundation boundary. Business modules and sensitive workflows belong in later phases.
@@ -36,13 +36,13 @@ The Drizzle schema is intentionally database-neutral where practical so business
 ## Cloudflare bindings
 
 - `DB`: Cloudflare D1
-- `GIBLY_ASSETS`: private R2 application assets
+- `GIBLY_ASSETS`: private Workers KV application assets
 - `ASSETS`: static application assets
 - `WORKER_SELF_REFERENCE`: OpenNext service reference
 
 OpenNext uses a non-persistent incremental cache, so deployment does not need
-to provision an R2 cache bucket. R2 remains required for private application
-uploads.
+to provision an R2 cache bucket. Private uploads use Workers KV temporarily;
+KV is eventually consistent and has free-tier storage and write limits.
 
 ## Security boundaries
 
@@ -60,7 +60,7 @@ Authentication, authorization, validation, file access, and financial calculatio
 ## Phase 3 customer boundaries
 
 - Product requests belong to a customer and are owned by that customer at query and action boundaries.
-- Requested product files are written to private R2 keys and referenced by D1 records.
+- Requested product files are written to private KV keys and referenced by D1 records.
 - Quotation totals are stored as integer minor units with an explicit currency code.
 - Customers cannot provide product prices or totals through the request or quotation actions.
 - Quotation acceptance creates an order and records the status transition server-side.

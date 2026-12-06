@@ -11,7 +11,7 @@ The foundation is implemented:
 - OpenNext Cloudflare adapter
 - Wrangler Workers configuration
 - D1 binding and Drizzle configuration
-- R2 binding for private application assets
+- Workers KV binding for private application assets
 - RTL-ready international design direction
 - Basic homepage shell
 
@@ -54,13 +54,13 @@ Never commit real secrets.
 
 ## Cloudflare setup
 
-Create the development and production D1 databases and private asset R2 buckets if they do not already exist. Ensure the D1 IDs in `wrangler.jsonc` match the databases in your Cloudflare account.
+Create the development and production D1 databases and private asset KV namespaces if they do not already exist. Ensure the D1 and KV IDs in `wrangler.jsonc` match your Cloudflare account.
 
 ```powershell
 npx wrangler d1 create gibly-development
 npx wrangler d1 create gibly-production
-npx wrangler r2 bucket create gibly-development-assets
-npx wrangler r2 bucket create gibly-production-assets
+npx wrangler kv namespace create gibly-development-assets
+npx wrangler kv namespace create gibly-production-assets
 npm run cf-typegen
 ```
 

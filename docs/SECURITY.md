@@ -20,9 +20,9 @@ Payment confirmation must come from a verified provider callback or a separately
 
 ## Files
 
-Product images and purchase invoices are stored in private R2 bindings. Upload handlers validate MIME type and size server-side.
+Product images and purchase invoices are stored through a private Workers KV binding. Upload handlers validate MIME type and size server-side.
 
-Do not expose R2 credentials to the frontend or use public bucket access for private documents.
+Do not expose storage keys or file contents to the frontend without server-side authorization.
 
 ## Security findings resolved
 

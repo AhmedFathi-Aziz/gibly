@@ -2,9 +2,9 @@
 
 ## Prerequisites
 
-- A Cloudflare account with Workers, D1, and R2 available
+- A Cloudflare account with Workers, D1, and Workers KV available
 - Cloudflare authentication through `npx wrangler login`
-- Separate development and production D1 databases and private asset R2 buckets
+- Separate development and production D1 databases and private asset KV namespaces
 
 ## Configure Cloudflare
 
@@ -16,8 +16,14 @@ npx wrangler d1 create gibly-development
 npx wrangler d1 create gibly-production
 ```
 
-3. Enable R2 and create separate private asset buckets for development and production.
-4. Ensure the D1 IDs in `wrangler.jsonc` match your account: use the development ID for the top-level and `env.development` bindings, and the production ID for `env.production`.
+3. Create separate KV namespaces and record their IDs:
+
+```powershell
+npx wrangler kv namespace create gibly-development-assets
+npx wrangler kv namespace create gibly-production-assets
+```
+
+4. Ensure the D1 and KV IDs in `wrangler.jsonc` match your account. Use development IDs for the top-level and `env.development` bindings, and production IDs for `env.production`.
 5. Never commit API tokens or account secrets.
 6. Generate Worker types:
 
@@ -26,8 +32,9 @@ npm run cf-typegen
 ```
 
 OpenNext's incremental cache is configured as non-persistent, so deploy does
-not attempt to provision an R2 cache bucket. R2 is still required for private
-file uploads; those requests will not work until the asset buckets exist.
+not attempt to provision an R2 cache bucket. Private uploads use Workers KV
+instead. The free plan includes 1 GB of storage and 1,000 writes per day; KV
+can take up to 60 seconds to become globally consistent.
 
 ## Local validation
 
@@ -67,4 +74,4 @@ Deployment should be recorded only after the command exits successfully and the 
 - Keep each deployment and its source commit identifiable.
 - Cloudflare supports versioned Worker deployments; promote or roll back a verified version from the dashboard or Wrangler.
 - Back up D1 state before migrations.
-- Restore R2 objects only from an approved backup or object version source.
+- Restore KV data only from an approved backup or export.

@@ -9,12 +9,12 @@
 - [x] Configure Wrangler
 - [x] Configure D1 bindings
 - [x] Configure Drizzle ORM entry points
-- [x] Prepare private asset R2 bindings
+- [x] Prepare private asset KV bindings
 - [x] Prepare environment examples
 - [x] Add a basic international commerce homepage shell
 - [x] Document architecture and deployment
-- [ ] Create real Cloudflare D1 database IDs
-- [ ] Create real private asset R2 buckets
+- [x] Create real Cloudflare D1 database IDs
+- [x] Create private asset KV namespaces
 - [ ] Configure production secrets
 - [ ] Run an authenticated Cloudflare preview or deployment
 
@@ -40,7 +40,7 @@
 - [x] Add quotation and revision tables
 - [x] Add order, payment, shipment, and tracking tables
 - [x] Add request and order status event tables
-- [x] Add private R2 product image upload handling
+- [x] Add private KV product image upload handling
 - [x] Add multiple-product request form
 - [x] Add customer request history and request detail
 - [x] Add quotation list and server-authorized decision actions

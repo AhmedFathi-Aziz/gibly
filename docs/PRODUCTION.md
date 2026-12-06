@@ -5,7 +5,7 @@
 Before deployment:
 
 1. Create or verify the production D1 database.
-2. Enable R2 and create the production private asset bucket.
+2. Create or verify the production private asset KV namespace.
 3. Verify that the production `database_id` in `wrangler.jsonc` matches this database.
 4. Replace the production `BETTER_AUTH_URL`.
 5. Set `BETTER_AUTH_SECRET` as a Cloudflare secret.
@@ -49,7 +49,7 @@ Enable Cloudflare Workers logs and alert on:
 - Worker errors
 - Authentication failures
 - D1 query failures
-- R2 upload failures
+- KV upload failures or quota exhaustion
 - Unexpected payment status changes
 - Quotation expiration and status anomalies
 
@@ -59,7 +59,7 @@ No real provider success is claimed until the provider and webhook or verificati
 
 - Use D1 Time Travel or a documented export schedule before destructive migrations.
 - Record migration versions and source commits.
-- Back up private R2 objects according to the approved retention and restore policy.
+- Export and back up private KV values according to the approved retention and restore policy.
 - Retain audit logs in D1 or a future immutable audit store.
 
 ## Rollback
@@ -67,4 +67,4 @@ No real provider success is claimed until the provider and webhook or verificati
 1. Stop the deployment pipeline.
 2. Roll back to the last verified Worker version.
 3. Restore the database only to an approved point before a failed migration.
-4. Do not roll back data without verifying R2 and audit consistency.
+4. Do not roll back data without verifying KV and audit consistency.

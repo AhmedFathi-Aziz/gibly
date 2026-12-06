@@ -146,15 +146,15 @@ export async function updatePurchasing(formData: FormData) {
           : invoiceFile.type === "image/webp"
             ? "webp"
             : "jpg";
-    const r2Key = `orders/${input.orderId}/purchase-invoices/${crypto.randomUUID()}.${extension}`;
-    await env.GIBLY_ASSETS.put(r2Key, invoiceFile, {
-      httpMetadata: { contentType: invoiceFile.type },
+    const assetKey = `orders/${input.orderId}/purchase-invoices/${crypto.randomUUID()}.${extension}`;
+    await env.GIBLY_ASSETS.put(assetKey, await invoiceFile.arrayBuffer(), {
+      metadata: { contentType: invoiceFile.type },
     });
     await db.insert(orderDocuments).values({
       id: crypto.randomUUID(),
       orderId: input.orderId,
       documentType: "purchase_invoice",
-      r2Key,
+      r2Key: assetKey,
       originalName: invoiceFile.name,
       mimeType: invoiceFile.type,
       sizeBytes: invoiceFile.size,

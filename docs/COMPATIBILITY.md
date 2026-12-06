@@ -20,7 +20,7 @@ Official references:
 - OpenNext Cloudflare get started: https://opennext.js.org/cloudflare/get-started
 - Cloudflare Next.js guidance: https://developers.cloudflare.com/workers/framework-guides/web-apps/nextjs/
 - Cloudflare D1: https://developers.cloudflare.com/d1/get-started/
-- Cloudflare R2: https://developers.cloudflare.com/r2/get-started/
+- Cloudflare Workers KV: https://developers.cloudflare.com/kv/
 
 ## Compatibility decisions
 
@@ -28,5 +28,5 @@ Official references:
 - Cloudflare documentation also offers the vinext beta adapter, but it was not used for this foundation.
 - Workers use `nodejs_compat` and a compatibility date of 2026-12-05.
 - D1 is accessed through bindings and Drizzle rather than unsupported PostgreSQL APIs.
-- R2 is used only through Workers bindings.
+- Workers KV is used only through Workers bindings for temporary private file storage.
 - Standard Node.js APIs that are not supported in Workers must be avoided in server code.

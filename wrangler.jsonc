@@ -30,10 +30,10 @@
       "database_id": "ae06d1bf-740e-4a4b-b05a-46398e2206ec",
     },
   ],
-  "r2_buckets": [
+  "kv_namespaces": [
     {
       "binding": "GIBLY_ASSETS",
-      "bucket_name": "gibly-development-assets",
+      "id": "51f9496b3b394787beb01bcd7ddb7044",
     },
   ],
   "env": {
@@ -61,10 +61,10 @@
           "database_id": "ae06d1bf-740e-4a4b-b05a-46398e2206ec",
         },
       ],
-      "r2_buckets": [
+      "kv_namespaces": [
         {
           "binding": "GIBLY_ASSETS",
-          "bucket_name": "gibly-development-assets",
+          "id": "51f9496b3b394787beb01bcd7ddb7044",
         },
       ],
     },
@@ -92,10 +92,10 @@
           "database_id": "71d88bd1-a937-4764-940f-9b35d2ba7a58",
         },
       ],
-      "r2_buckets": [
+      "kv_namespaces": [
         {
           "binding": "GIBLY_ASSETS",
-          "bucket_name": "gibly-production-assets",
+          "id": "fe467adeb5a64e748030a7841fed1cd9",
         },
       ],
     },
