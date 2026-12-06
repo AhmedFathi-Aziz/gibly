@@ -27,7 +27,7 @@
     {
       "binding": "DB",
       "database_name": "gibly-development",
-      "database_id": "REPLACE_WITH_DEVELOPMENT_DATABASE_ID",
+      "database_id": "ae06d1bf-740e-4a4b-b05a-46398e2206ec",
     },
   ],
   "r2_buckets": [
@@ -58,7 +58,7 @@
         {
           "binding": "DB",
           "database_name": "gibly-development",
-          "database_id": "REPLACE_WITH_DEVELOPMENT_DATABASE_ID",
+          "database_id": "ae06d1bf-740e-4a4b-b05a-46398e2206ec",
         },
       ],
       "r2_buckets": [
@@ -89,7 +89,7 @@
         {
           "binding": "DB",
           "database_name": "gibly-production",
-          "database_id": "REPLACE_WITH_PRODUCTION_DATABASE_ID",
+          "database_id": "71d88bd1-a937-4764-940f-9b35d2ba7a58",
         },
       ],
       "r2_buckets": [

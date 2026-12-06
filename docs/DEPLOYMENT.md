@@ -9,9 +9,15 @@
 ## Configure Cloudflare
 
 1. Copy `.env.example` and `.dev.vars.example` when needed.
-2. Create development and production D1 databases.
+2. Create development and production D1 databases if they do not already exist, and record their IDs:
+
+```powershell
+npx wrangler d1 create gibly-development
+npx wrangler d1 create gibly-production
+```
+
 3. Enable R2 and create separate private asset buckets for development and production.
-4. Replace all `REPLACE_WITH_*_DATABASE_ID` values in `wrangler.jsonc`.
+4. Ensure the D1 IDs in `wrangler.jsonc` match your account: use the development ID for the top-level and `env.development` bindings, and the production ID for `env.production`.
 5. Never commit API tokens or account secrets.
 6. Generate Worker types:
 
@@ -38,7 +44,11 @@ npm run preview
 For Cloudflare Workers Builds, configure:
 
 - Build command: `npm run build:cloudflare`
-- Deploy command: `npx wrangler deploy`
+- Development deploy command: `npx wrangler deploy --env development`
+- Production deploy command: `npx wrangler deploy --env production`
+
+Choose the command matching the environment being deployed. Do not use an
+unqualified `wrangler deploy` with both environments configured.
 
 `npm run build` only builds the Next.js app. The Cloudflare build command must
 run OpenNext to generate `.open-next/worker.js` and its compiled config before

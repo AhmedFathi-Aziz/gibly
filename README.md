@@ -54,7 +54,7 @@ Never commit real secrets.
 
 ## Cloudflare setup
 
-Create the development and production D1 databases and private asset R2 buckets, then replace the placeholders in `wrangler.jsonc`.
+Create the development and production D1 databases and private asset R2 buckets if they do not already exist. Ensure the D1 IDs in `wrangler.jsonc` match the databases in your Cloudflare account.
 
 ```powershell
 npx wrangler d1 create gibly-development
