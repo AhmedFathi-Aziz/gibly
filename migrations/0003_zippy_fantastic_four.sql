@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX `payments_provider_reference_unique` ON `payments` (`provider_reference`);

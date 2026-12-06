@@ -1,0 +1,103 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "main": ".open-next/worker.js",
+  "name": "gibly",
+  "compatibility_date": "2026-12-05",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS",
+  },
+  "services": [
+    {
+      "binding": "WORKER_SELF_REFERENCE",
+      "service": "gibly",
+    },
+  ],
+  "vars": {
+    "NEXTJS_ENV": "development",
+    "BETTER_AUTH_URL": "http://127.0.0.1:8787",
+    "PAYMENT_PROVIDER": "unconfigured",
+    "SHIPPING_PROVIDER": "manual",
+    "EMAIL_PROVIDER": "mock",
+    "WHATSAPP_PROVIDER": "mock",
+    "EXCHANGE_RATE_PROVIDER": "unconfigured",
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "gibly-development",
+      "database_id": "REPLACE_WITH_DEVELOPMENT_DATABASE_ID",
+    },
+  ],
+  "r2_buckets": [
+    {
+      "binding": "NEXT_INC_CACHE_R2_BUCKET",
+      "bucket_name": "gibly-development-cache",
+    },
+    {
+      "binding": "GIBLY_ASSETS",
+      "bucket_name": "gibly-development-assets",
+    },
+  ],
+  "env": {
+    "development": {
+      "name": "gibly-development",
+      "vars": {
+        "NEXTJS_ENV": "development",
+        "BETTER_AUTH_URL": "http://127.0.0.1:8787",
+        "PAYMENT_PROVIDER": "unconfigured",
+        "SHIPPING_PROVIDER": "manual",
+        "EMAIL_PROVIDER": "mock",
+        "WHATSAPP_PROVIDER": "mock",
+        "EXCHANGE_RATE_PROVIDER": "unconfigured",
+      },
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "gibly-development",
+          "database_id": "REPLACE_WITH_DEVELOPMENT_DATABASE_ID",
+        },
+      ],
+      "r2_buckets": [
+        {
+          "binding": "NEXT_INC_CACHE_R2_BUCKET",
+          "bucket_name": "gibly-development-cache",
+        },
+        {
+          "binding": "GIBLY_ASSETS",
+          "bucket_name": "gibly-development-assets",
+        },
+      ],
+    },
+    "production": {
+      "name": "gibly-production",
+      "vars": {
+        "NEXTJS_ENV": "production",
+        "BETTER_AUTH_URL": "https://gibly.example",
+        "PAYMENT_PROVIDER": "unconfigured",
+        "SHIPPING_PROVIDER": "manual",
+        "EMAIL_PROVIDER": "mock",
+        "WHATSAPP_PROVIDER": "mock",
+        "EXCHANGE_RATE_PROVIDER": "unconfigured",
+      },
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "gibly-production",
+          "database_id": "REPLACE_WITH_PRODUCTION_DATABASE_ID",
+        },
+      ],
+      "r2_buckets": [
+        {
+          "binding": "NEXT_INC_CACHE_R2_BUCKET",
+          "bucket_name": "gibly-production-cache",
+        },
+        {
+          "binding": "GIBLY_ASSETS",
+          "bucket_name": "gibly-production-assets",
+        },
+      ],
+    },
+  },
+}

@@ -1,0 +1,220 @@
+import Link from "next/link";
+import { and, asc, eq } from "drizzle-orm";
+import { getServerSession } from "@/lib/auth/get-session";
+import { connection } from "next/server";
+import {
+  productRequests,
+  quotationItems,
+  quotationMessages,
+  quotations,
+} from "@/lib/db/schema";
+import { formatMinorAmount } from "@/lib/money";
+import { formatStatus } from "@/lib/status";
+import { acceptQuotation, clarifyQuotation, rejectQuotation } from "./actions";
+
+export const instant = false;
+
+export default async function QuotationDetailPage({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
+  await connection();
+  const { id } = await params;
+  const { db, session } = await getServerSession();
+  if (!session) return null;
+
+  const [row] = await db
+    .select({ quotation: quotations, request: productRequests })
+    .from(quotations)
+    .innerJoin(productRequests, eq(quotations.requestId, productRequests.id))
+    .where(
+      and(
+        eq(quotations.id, id),
+        eq(productRequests.customerUserId, session.user.id),
+      ),
+    )
+    .limit(1);
+
+  if (!row) {
+    return (
+      <main className="grid min-h-screen place-items-center bg-background">
+        <div className="text-center">
+          <h1 className="text-2xl font-bold">Quotation not found</h1>
+          <Link
+            href="/dashboard/quotations"
+            className="mt-4 inline-block font-bold text-brand-gold-strong"
+          >
+            Back to quotations
+          </Link>
+        </div>
+      </main>
+    );
+  }
+
+  const items = await db
+    .select()
+    .from(quotationItems)
+    .where(eq(quotationItems.quotationId, row.quotation.id));
+  const messages = await db
+    .select()
+    .from(quotationMessages)
+    .where(
+      and(
+        eq(quotationMessages.quotationId, row.quotation.id),
+        eq(quotationMessages.customerVisible, true),
+      ),
+    )
+    .orderBy(asc(quotationMessages.createdAt));
+
+  const quote = row.quotation;
+  const canRespond = ["sent", "clarification_requested"].includes(quote.status);
+
+  return (
+    <main className="min-h-screen bg-background px-5 py-10">
+      <div className="mx-auto max-w-5xl">
+        <Link
+          href="/dashboard/quotations"
+          className="text-sm font-bold text-brand-gold-strong"
+        >
+          ← Quotations
+        </Link>
+        <div className="mt-5 flex items-center justify-between">
+          <div>
+            <p className="text-xs font-bold uppercase tracking-[0.16em] text-muted-foreground">
+              Revision {quote.revisionNumber}
+            </p>
+            <h1 className="mt-2 text-4xl font-semibold tracking-[-0.035em]">
+              Quotation
+            </h1>
+          </div>
+          <span className="rounded-full bg-brand-gold-soft px-3 py-1.5 text-xs font-bold text-brand-gold-strong">
+            {formatStatus(quote.status)}
+          </span>
+        </div>
+
+        <div className="mt-8 grid gap-6 lg:grid-cols-[1.35fr_.65fr]">
+          <section className="rounded-3xl border border-border bg-white p-6">
+            <h2 className="text-xl font-bold">Items</h2>
+            {items.length === 0 ? (
+              <p className="mt-5 text-sm text-muted-foreground">
+                No items have been prepared for this quotation.
+              </p>
+            ) : (
+              <div className="mt-5 divide-y divide-border">
+                {items.map((item) => (
+                  <div
+                    key={item.id}
+                    className="flex justify-between gap-4 py-4"
+                  >
+                    <div>
+                      <p className="font-bold">{item.description}</p>
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        Quantity {item.quantity}
+                      </p>
+                    </div>
+                    <p className="text-sm font-bold">
+                      {formatMinorAmount(
+                        item.lineTotalMinor,
+                        item.currencyCode,
+                      )}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <div className="mt-6 space-y-2 border-t border-border pt-5 text-sm">
+              {[
+                ["Subtotal", quote.subtotalMinor],
+                ["Service fee", quote.serviceFeeMinor],
+                ["Shipping", quote.shippingCostMinor],
+                ["Customs", quote.customsMinor],
+                ["Taxes", quote.taxesMinor],
+                ["Other charges", quote.otherChargesMinor],
+              ].map(([label, amount]) => (
+                <div key={String(label)} className="flex justify-between">
+                  <span className="text-muted-foreground">{label}</span>
+                  <span>
+                    {formatMinorAmount(Number(amount), quote.currencyCode)}
+                  </span>
+                </div>
+              ))}
+              <div className="flex justify-between border-t border-border pt-4 text-lg font-bold">
+                <span>Total</span>
+                <span>
+                  {formatMinorAmount(quote.totalMinor, quote.currencyCode)}
+                </span>
+              </div>
+            </div>
+          </section>
+
+          <aside className="space-y-4">
+            {canRespond ? (
+              <section className="rounded-3xl border border-border bg-white p-5">
+                <h2 className="text-lg font-bold">Your response</h2>
+                <form action={acceptQuotation} className="mt-4">
+                  <input type="hidden" name="quotationId" value={quote.id} />
+                  <button
+                    type="submit"
+                    className="h-11 w-full rounded-full bg-brand-gold text-sm font-bold text-foreground"
+                  >
+                    Accept quotation
+                  </button>
+                </form>
+                {quote.status === "sent" ? (
+                  <form action={clarifyQuotation} className="mt-3">
+                    <input type="hidden" name="quotationId" value={quote.id} />
+                    <textarea
+                      name="message"
+                      required
+                      minLength={3}
+                      rows={3}
+                      placeholder="Ask for clarification"
+                      className="w-full rounded-xl border border-border px-3 py-3 text-sm"
+                    />
+                    <button
+                      type="submit"
+                      className="mt-2 h-10 w-full rounded-full border border-border text-sm font-bold"
+                    >
+                      Request clarification
+                    </button>
+                  </form>
+                ) : null}
+                <form action={rejectQuotation} className="mt-3">
+                  <input type="hidden" name="quotationId" value={quote.id} />
+                  <button
+                    type="submit"
+                    className="h-10 w-full rounded-full text-sm font-bold text-red-700"
+                  >
+                    Reject quotation
+                  </button>
+                </form>
+              </section>
+            ) : null}
+
+            <section className="rounded-3xl border border-border bg-white p-5">
+              <h2 className="text-lg font-bold">Messages</h2>
+              {messages.length === 0 ? (
+                <p className="mt-4 text-sm text-muted-foreground">
+                  No clarification messages yet.
+                </p>
+              ) : (
+                <div className="mt-4 space-y-3">
+                  {messages.map((message) => (
+                    <div
+                      key={message.id}
+                      className="rounded-xl bg-surface-subtle p-3 text-sm"
+                    >
+                      {message.message}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
+          </aside>
+        </div>
+      </div>
+    </main>
+  );
+}
