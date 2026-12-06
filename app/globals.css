@@ -84,7 +84,7 @@
   --sidebar-foreground: #0b3b38;
   --sidebar-primary: #0f766e;
   --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #fbf7ef;
+  --sidebar-accent: #ffffff;
   --sidebar-accent-foreground: #0b3b38;
   --sidebar-border: #e7dfcf;
   --sidebar-ring: #0f766e;
@@ -93,8 +93,8 @@
   --brand-gold-soft: #fff1cf;
   --brand-gold-strong: #a85a00;
   --brand-gold-light: #f7c76a;
-  --surface-warm: #fbf7ef;
-  --surface-subtle: #f1eadb;
+  --surface-warm: #ffffff;
+  --surface-subtle: #ffffff;
 }
 
 .dark {
