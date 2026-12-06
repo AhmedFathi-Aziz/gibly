@@ -52,6 +52,12 @@
         "WHATSAPP_PROVIDER": "mock",
         "EXCHANGE_RATE_PROVIDER": "unconfigured",
       },
+      "services": [
+        {
+          "binding": "WORKER_SELF_REFERENCE",
+          "service": "gibly-development",
+        },
+      ],
       "d1_databases": [
         {
           "binding": "DB",
@@ -81,6 +87,12 @@
         "WHATSAPP_PROVIDER": "mock",
         "EXCHANGE_RATE_PROVIDER": "unconfigured",
       },
+      "services": [
+        {
+          "binding": "WORKER_SELF_REFERENCE",
+          "service": "gibly-production",
+        },
+      ],
       "d1_databases": [
         {
           "binding": "DB",
