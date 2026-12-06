@@ -6,8 +6,6 @@ import { productRequests, quotations } from "@/lib/db/schema";
 import { formatMinorAmount } from "@/lib/money";
 import { formatStatus } from "@/lib/status";
 
-export const instant = false;
-
 export default async function QuotationsPage() {
   await connection();
   const { db, session } = await getServerSession();

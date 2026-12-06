@@ -29,4 +29,5 @@ Official references:
 - Workers use `nodejs_compat` and a compatibility date of 2026-12-05.
 - D1 is accessed through bindings and Drizzle rather than unsupported PostgreSQL APIs.
 - Workers KV is used only through Workers bindings for temporary private file storage.
+- Next.js Cache Components and partial prefetching are disabled because the current OpenNext/Workers runtime can hang while rendering with them. Re-enable only after workerd support is released and runtime-tested: https://github.com/opennextjs/opennextjs-cloudflare/pull/1318
 - Standard Node.js APIs that are not supported in Workers must be avoided in server code.

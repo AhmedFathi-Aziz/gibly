@@ -5,8 +5,6 @@ import { roles, userRoles, users } from "@/lib/db/schema";
 import { assignEmployeeRole } from "./actions";
 import { formatAdminRole } from "@/lib/admin/format";
 
-export const instant = false;
-
 export default async function AdminEmployeesPage() {
   await connection();
   const { db } = await getAuthorizedAdminContext(["employees.manage"]);

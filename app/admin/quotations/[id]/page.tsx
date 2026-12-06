@@ -19,8 +19,6 @@ import {
 import { QuotationItemsEditor } from "@/components/admin/quotation-items-editor";
 import { sendQuotation, updateQuotation } from "./actions";
 
-export const instant = false;
-
 export default async function AdminQuotationDetailPage({
   params,
 }: {

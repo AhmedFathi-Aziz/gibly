@@ -5,8 +5,6 @@ import { connection } from "next/server";
 import { orders } from "@/lib/db/schema";
 import { formatStatus } from "@/lib/status";
 
-export const instant = false;
-
 export default async function OrdersPage() {
   await connection();
   const { db, session } = await getServerSession();

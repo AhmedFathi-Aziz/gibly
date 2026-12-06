@@ -6,8 +6,6 @@ import { connection } from "next/server";
 import { redirect } from "next/navigation";
 import { signOutAccount } from "../account/actions";
 
-export const instant = false;
-
 export default async function AdminLayout({
   children,
 }: {

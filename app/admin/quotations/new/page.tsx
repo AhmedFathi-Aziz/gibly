@@ -11,8 +11,6 @@ import {
 import { productRequests, requestedProducts, users } from "@/lib/db/schema";
 import { createQuotation } from "./actions";
 
-export const instant = false;
-
 export default async function NewQuotationPage({
   searchParams,
 }: {

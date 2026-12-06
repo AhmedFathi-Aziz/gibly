@@ -6,8 +6,6 @@ import { connection } from "next/server";
 import { RequestForm } from "./request-form";
 import { cookies } from "next/headers";
 
-export const instant = false;
-
 type NewRequestPageProps = {
   searchParams: Promise<{ productUrl?: string | string[] }>;
 };

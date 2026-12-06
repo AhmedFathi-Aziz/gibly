@@ -9,8 +9,6 @@ const cairo = Cairo({
   display: "swap",
 });
 
-export const instant = false;
-
 export const metadata: Metadata = {
   title: "Gibly | Your World. We Bring It To You.",
   description:

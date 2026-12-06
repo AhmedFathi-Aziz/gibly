@@ -6,8 +6,6 @@ import { productRequests } from "@/lib/db/schema";
 import { formatStatus } from "@/lib/status";
 import { GiblyLogo } from "@/components/gibly-logo";
 
-export const instant = false;
-
 export default async function DashboardPage() {
   await connection();
   const { db, session } = await getServerSession();

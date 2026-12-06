@@ -10,8 +10,6 @@ import {
   formatAdminStatus,
 } from "@/lib/admin/format";
 
-export const instant = false;
-
 export default async function AdminQuotationsPage() {
   await connection();
   const { db } = await getAuthorizedAdminContext(["quotations.manage"]);

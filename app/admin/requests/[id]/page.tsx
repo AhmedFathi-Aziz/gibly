@@ -22,8 +22,6 @@ import {
   updateRequestStatus,
 } from "./actions";
 
-export const instant = false;
-
 export default async function AdminRequestDetailPage({
   params,
 }: {

@@ -12,8 +12,6 @@ import { formatMinorAmount } from "@/lib/money";
 import { formatStatus } from "@/lib/status";
 import { acceptQuotation, clarifyQuotation, rejectQuotation } from "./actions";
 
-export const instant = false;
-
 export default async function QuotationDetailPage({
   params,
 }: {

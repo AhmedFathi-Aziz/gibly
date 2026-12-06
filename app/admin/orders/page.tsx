@@ -10,8 +10,6 @@ import {
 } from "@/lib/admin/format";
 import { formatMinorAmount } from "@/lib/money";
 
-export const instant = false;
-
 export default async function AdminOrdersPage() {
   await connection();
   const { db } = await getAuthorizedAdminContext([

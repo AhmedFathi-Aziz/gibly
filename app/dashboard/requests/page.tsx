@@ -5,8 +5,6 @@ import { connection } from "next/server";
 import { productRequests } from "@/lib/db/schema";
 import { formatStatus } from "@/lib/status";
 
-export const instant = false;
-
 export default async function RequestHistoryPage() {
   await connection();
   const { db, session } = await getServerSession();

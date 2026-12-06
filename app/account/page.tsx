@@ -10,8 +10,6 @@ import { createDatabase } from "@/lib/db/client";
 import { addresses, customerProfiles, users } from "@/lib/db/schema";
 import { addAddress, signOutAccount, updateProfile } from "./actions";
 
-export const instant = false;
-
 export default async function AccountPage() {
   await connection();
   const { env } = await getCloudflareContext({ async: true });

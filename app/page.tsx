@@ -17,8 +17,6 @@ import { GiblyLogo } from "@/components/gibly-logo";
 import { ScrollRevealObserver } from "@/components/scroll-reveal-observer";
 import { messages, normalizeLocale } from "@/lib/i18n";
 
-export const instant = false;
-
 export default async function Home() {
   const cookieStore = await cookies();
   const locale = normalizeLocale(cookieStore.get("gibly_locale")?.value);

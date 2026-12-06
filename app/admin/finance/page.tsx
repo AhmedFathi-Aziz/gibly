@@ -5,8 +5,6 @@ import { orders, payments, refunds, users } from "@/lib/db/schema";
 import { formatMinorAmount } from "@/lib/money";
 import { formatAdminDate, formatAdminStatus } from "@/lib/admin/format";
 
-export const instant = false;
-
 export default async function AdminFinancePage() {
   await connection();
   const { db } = await getAuthorizedAdminContext([

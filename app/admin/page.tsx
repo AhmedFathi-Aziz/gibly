@@ -27,8 +27,6 @@ import {
 } from "@/lib/admin/format";
 import Link from "next/link";
 
-export const instant = false;
-
 export default async function AdminOverviewPage() {
   await connection();
   const { db } = await getAuthorizedAdminContext([

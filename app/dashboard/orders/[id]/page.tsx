@@ -13,8 +13,6 @@ import {
 import { formatMinorAmount } from "@/lib/money";
 import { formatStatus } from "@/lib/status";
 
-export const instant = false;
-
 export default async function OrderDetailPage({
   params,
 }: {

@@ -9,8 +9,6 @@ import {
   formatAdminStatus,
 } from "@/lib/admin/format";
 
-export const instant = false;
-
 export default async function AdminRequestsPage() {
   await connection();
   const { db } = await getAuthorizedAdminContext([

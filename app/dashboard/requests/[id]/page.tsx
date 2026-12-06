@@ -11,8 +11,6 @@ import {
 import { normalizeLocale } from "@/lib/i18n";
 import { formatStatus } from "@/lib/status";
 
-export const instant = false;
-
 export default async function RequestDetailPage({
   params,
 }: {
